@@ -593,9 +593,9 @@ const PREMIO_MEJOR_VENDEDOR = {
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4">
-        {PROMO_CODES.map((promo) => {
+        {PROMO_CODES.filter((promo) => promo !== "CEIIS").map((promo) => {
           const imgUrl = getCodigoImageUrl(promo);
-          const title = promo === "CEIIS" ? "CEIIS" : `CÓDIGO ${promo}`;
+          const title = `CÓDIGO ${promo}`;
 
           return (
             <a

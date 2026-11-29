@@ -30,6 +30,7 @@ interface TopSellerInfo {
   promoCode: string;
   totalTickets: number;
   ticketNumbers: number[];
+  lastSaleAt: number;
 }
 
 export const Leaderboard: React.FC = () => {
@@ -44,10 +45,14 @@ export const Leaderboard: React.FC = () => {
 
     for (const s of activeSales) {
       const code = s.sellerStudentCode.toUpperCase();
+      const saleTime = new Date(s.createdAt).getTime() || 0;
       const existing = sellerMap.get(code);
       if (existing) {
         existing.totalTickets += s.ticketsCount;
         existing.ticketNumbers.push(...s.ticketNumbers);
+        if (saleTime > existing.lastSaleAt) {
+          existing.lastSaleAt = saleTime;
+        }
       } else {
         sellerMap.set(code, {
           sellerStudentCode: code,
@@ -55,13 +60,18 @@ export const Leaderboard: React.FC = () => {
           promoCode: s.promoCode,
           totalTickets: s.ticketsCount,
           ticketNumbers: [...s.ticketNumbers],
+          lastSaleAt: saleTime,
         });
       }
     }
 
-    const sortedSellers = Array.from(sellerMap.values()).sort(
-      (a, b) => b.totalTickets - a.totalTickets
-    );
+    const sortedSellers = Array.from(sellerMap.values()).sort((a, b) => {
+      if (b.totalTickets !== a.totalTickets) {
+        return b.totalTickets - a.totalTickets;
+      }
+      // En caso de empate, gana quien alcanzó primero esa marca (menor timestamp)
+      return a.lastSaleAt - b.lastSaleAt;
+    });
 
     if (sortedSellers.length > 0 && sortedSellers[0].totalTickets > 0) {
       // Ordenar números de boletos de menor a mayor
