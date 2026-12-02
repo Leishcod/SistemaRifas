@@ -131,16 +131,20 @@ export const AdminDashboard: React.FC = () => {
       return false;
     }
 
-    // Search term
+    // Search term: coincidencia exacta solo por Código UNI del vendedor o Teléfono del comprador
     if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      const matchBuyer = sale.buyerName.toLowerCase().includes(term);
-      const matchSeller =
-        sale.sellerName.toLowerCase().includes(term) ||
-        sale.sellerStudentCode.toLowerCase().includes(term);
-      const matchTickets = sale.ticketNumbers.some((n) => String(n).includes(term));
-      const matchPhone = sale.buyerPhone.includes(term);
-      if (!matchBuyer && !matchSeller && !matchTickets && !matchPhone) {
+      const cleanTerm = searchTerm.trim().toUpperCase();
+      const cleanDigits = searchTerm.replace(/\D/g, '');
+      const sellerCode = sale.sellerStudentCode.trim().toUpperCase();
+      const buyerDigits = sale.buyerPhone.replace(/\D/g, '');
+
+      const matchSellerCode = sellerCode === cleanTerm;
+      const matchBuyerPhone =
+        cleanDigits.length >= 9 &&
+        (buyerDigits === cleanDigits ||
+          (cleanDigits.startsWith('51') && cleanDigits.slice(2) === buyerDigits));
+
+      if (!matchSellerCode && !matchBuyerPhone) {
         return false;
       }
     }
@@ -319,7 +323,7 @@ export const AdminDashboard: React.FC = () => {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar comprador, vendedor o boleto..."
+            placeholder="Buscar por código UNI o celular..."
             className="w-full md:w-64 bg-[#030617] border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 placeholder:text-slate-600"
           />
 
