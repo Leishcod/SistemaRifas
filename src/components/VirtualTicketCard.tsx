@@ -6,11 +6,29 @@ import boletoTemplate from '../assets/Boletos/Boleto_Template.webp';
 interface Props {
   sale: Sale;
   showShareActions?: boolean;
+  privacyMode?: 'full' | 'masked' | 'public_lookup';
 }
 
-export const VirtualTicketCard: React.FC<Props> = ({ sale, showShareActions = true }) => {
+function maskBuyerName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return fullName;
+  return parts.map((word) => `${word[0]}***`).join(' ');
+}
+
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  const lastThree = digits.slice(-3);
+  return lastThree ? `+51 *** *** ${lastThree}` : '+51 *** *** ***';
+}
+
+export const VirtualTicketCard: React.FC<Props> = ({
+  sale,
+  showShareActions = true,
+  privacyMode = 'full',
+}) => {
   const [downloadingNum, setDownloadingNum] = useState<number | null>(null);
   const waLink = generateWhatsAppLink(sale);
+  const canViewOfficialTickets = privacyMode !== 'public_lookup';
 
   const handleDownloadTicket = async (url: string, num: number, formattedNum: string) => {
     setDownloadingNum(num);
@@ -71,7 +89,7 @@ export const VirtualTicketCard: React.FC<Props> = ({ sale, showShareActions = tr
 
         {/* Espacio para la Imagen de los Boletos Oficiales de la Rifa */}
         <div className="p-3 sm:p-5 pb-3 bg-[#030617]/70 space-y-3">
-          {sale.status === 'verified' && sale.ticketNumbers && sale.ticketNumbers.length > 0 ? (
+          {canViewOfficialTickets && sale.status === 'verified' && sale.ticketNumbers && sale.ticketNumbers.length > 0 ? (
             <div className="space-y-3">
               {sale.ticketNumbers.map((num) => {
                 const formattedNum = String(num).padStart(4, '0');
@@ -117,7 +135,7 @@ export const VirtualTicketCard: React.FC<Props> = ({ sale, showShareActions = tr
 
           {/* Textos informativos condicionales según el estado del registro */}
           <div className="text-center space-y-1.5 pt-1">
-            {sale.status !== 'verified' && (
+            {(sale.status !== 'verified' || !canViewOfficialTickets) && (
               <p className="text-[11px] sm:text-xs text-slate-400 font-medium tracking-wide">
                 (Imagen Referencial)
               </p>
@@ -125,7 +143,9 @@ export const VirtualTicketCard: React.FC<Props> = ({ sale, showShareActions = tr
 
             {sale.status === 'verified' && (
               <p className="text-sm sm:text-base font-bold text-emerald-300 leading-snug">
-                ¡Compra Aprobada! Aquí tienes tus boletos oficiales para el sorteo.
+                {canViewOfficialTickets
+                  ? '¡Compra Aprobada! Aquí tienes tus boletos oficiales para el sorteo.'
+                  : '¡Compra Aprobada! Ingresa tu celular (9 dígitos) o abre tu enlace de WhatsApp para ver tus boletos.'}
               </p>
             )}
 
@@ -182,8 +202,14 @@ export const VirtualTicketCard: React.FC<Props> = ({ sale, showShareActions = tr
               <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
                 Comprador(a)
               </span>
-              <p className="font-bold text-sm text-white">{sale.buyerName}</p>
-              <p className="text-slate-300 font-mono">+51 {sale.buyerPhone}</p>
+              <p className="font-bold text-sm text-white">
+                {privacyMode === 'public_lookup' ? maskBuyerName(sale.buyerName) : sale.buyerName}
+              </p>
+              {privacyMode === 'full' ? (
+                <p className="text-slate-300 font-mono">+51 {sale.buyerPhone}</p>
+              ) : (
+                <p className="text-slate-400 font-mono">{maskPhone(sale.buyerPhone)}</p>
+              )}
             </div>
 
             <div className="space-y-1.5 p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
