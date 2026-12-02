@@ -30,6 +30,21 @@ function mapDbToSale(row: any): Sale {
 // ---------------------------------------------------------------------------
 // Subida de imagen de Voucher al bucket de Supabase Storage
 // ---------------------------------------------------------------------------
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(',');
+  if (parts.length < 2) {
+    throw new Error('Formato de imagen inválido');
+  }
+  const mimeMatch = parts[0].match(/data:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const binary = atob(parts[1]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mime });
+}
+
 export async function uploadVoucherImage(base64Data: string, fileName?: string): Promise<string> {
   try {
     // Si ya es una URL pública (ej. de supabase), devolverla directo
@@ -37,10 +52,13 @@ export async function uploadVoucherImage(base64Data: string, fileName?: string):
       return base64Data;
     }
 
-    // Convertir Base64 dataURL a Blob
-    const response = await fetch(base64Data);
-    const blob = await response.blob();
-    const ext = blob.type.split('/')[1] || 'jpg';
+    // Convertir Base64 dataURL a Blob de forma directa (evita fallos de fetch(data:) en navegadores móviles)
+    const blob = dataUrlToBlob(base64Data);
+    if (blob.size < 100) {
+      throw new Error('El archivo de voucher está vacío o corrupto');
+    }
+
+    const ext = blob.type.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'jpg';
     const filePath = `voucher_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
