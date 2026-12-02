@@ -627,6 +627,28 @@ export const DelegateDashboard: React.FC = () => {
                   </p>
                 </div>
 
+                {/* Nota del Vendedor */}
+                <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
+                  <span className="text-[10px] sm:text-[11px] uppercase font-bold text-slate-400 block tracking-wider">
+                    Nota del Vendedor
+                  </span>
+                  <p className={`text-xs sm:text-sm ${selectedVoucherSale.notes ? 'text-slate-200' : 'text-slate-500 italic'}`}>
+                    {selectedVoucherSale.notes || 'Sin nota registrada'}
+                  </p>
+                </div>
+
+                {/* Fecha y hora de creación */}
+                <p className="text-[11px] text-slate-400 text-right font-mono">
+                  Registrado:{' '}
+                  {new Date(selectedVoucherSale.createdAt).toLocaleDateString('es-PE', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+
                 {/* Nota para delegado */}
                 <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
                   <span>
