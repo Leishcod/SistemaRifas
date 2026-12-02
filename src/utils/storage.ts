@@ -415,6 +415,43 @@ export function getPromoStats(): PromoStats[] {
 // ---------------------------------------------------------------------------
 // Generación de Enlace WhatsApp
 // ---------------------------------------------------------------------------
+export function normalizeText(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function matchesSaleSearch(sale: Sale, rawQuery: string): boolean {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return true;
+
+  const hasDigits = /\d/.test(trimmed);
+  if (hasDigits) {
+    // Para código UNI o celular, exigir coincidencia exacta completa
+    const cleanTerm = trimmed.toUpperCase();
+    const cleanDigits = trimmed.replace(/\D/g, '');
+    const sellerCode = sale.sellerStudentCode.trim().toUpperCase();
+    const buyerDigits = sale.buyerPhone.replace(/\D/g, '');
+
+    const matchSellerCode = sellerCode === cleanTerm;
+    const matchBuyerPhone =
+      cleanDigits.length >= 9 &&
+      (buyerDigits === cleanDigits ||
+        (cleanDigits.startsWith('51') && cleanDigits.slice(2) === buyerDigits));
+
+    return matchSellerCode || matchBuyerPhone;
+  }
+
+  // Para nombres (comprador o vendedor), permitir coincidencia parcial sin tildes
+  const normQuery = normalizeText(trimmed);
+  return (
+    normalizeText(sale.buyerName).includes(normQuery) ||
+    normalizeText(sale.sellerName).includes(normQuery)
+  );
+}
+
 export function generateWhatsAppLink(sale: Sale, originUrl?: string): string {
   const phone = sale.buyerPhone.startsWith('51') ? sale.buyerPhone : `51${sale.buyerPhone}`;
   const ticketsList = sale.ticketNumbers.join(', ');

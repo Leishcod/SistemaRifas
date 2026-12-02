@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Sale, SaleStatus, SessionUser, Student } from '../types';
-import { getSales, fetchSalesFromSupabase, getStudents, fetchStudentsByPromoFromSupabase } from '../utils/storage';
+import { getSales, fetchSalesFromSupabase, getStudents, fetchStudentsByPromoFromSupabase, matchesSaleSearch, normalizeText } from '../utils/storage';
 import { getAuthSession, clearAuthSession } from '../utils/auth';
 import { LoginForm } from './LoginForm';
 
@@ -141,22 +141,9 @@ export const DelegateDashboard: React.FC = () => {
       return false;
     }
 
-    // Search term: coincidencia exacta solo por Código UNI del vendedor o Teléfono del comprador
-    if (searchTerm.trim()) {
-      const cleanTerm = searchTerm.trim().toUpperCase();
-      const cleanDigits = searchTerm.replace(/\D/g, '');
-      const sellerCode = sale.sellerStudentCode.trim().toUpperCase();
-      const buyerDigits = sale.buyerPhone.replace(/\D/g, '');
-
-      const matchSellerCode = sellerCode === cleanTerm;
-      const matchBuyerPhone =
-        cleanDigits.length >= 9 &&
-        (buyerDigits === cleanDigits ||
-          (cleanDigits.startsWith('51') && cleanDigits.slice(2) === buyerDigits));
-
-      if (!matchSellerCode && !matchBuyerPhone) {
-        return false;
-      }
+    // Search term: nombre parcial, o código UNI / celular exacto
+    if (!matchesSaleSearch(sale, searchTerm)) {
+      return false;
     }
 
     return true;
@@ -209,12 +196,12 @@ export const DelegateDashboard: React.FC = () => {
       ticketNumbers: [...seller.ticketNumbers].sort((a, b) => a - b),
     }))
     .filter((seller) => {
-      if (!searchTerm.trim()) return true;
-      const term = searchTerm.trim().toLowerCase();
-      return (
-        seller.fullName.toLowerCase().includes(term) ||
-        seller.studentCode.toLowerCase().includes(term)
-      );
+      const trimmed = searchTerm.trim();
+      if (!trimmed) return true;
+      if (/\d/.test(trimmed)) {
+        return seller.studentCode.trim().toUpperCase() === trimmed.toUpperCase();
+      }
+      return normalizeText(seller.fullName).includes(normalizeText(trimmed));
     })
     .sort((a, b) => b.ticketsCount - a.ticketsCount || a.fullName.localeCompare(b.fullName));
 
@@ -340,8 +327,8 @@ export const DelegateDashboard: React.FC = () => {
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={
               showSellersView
-                ? 'Buscar por código UNI o nombre...'
-                : 'Buscar por código UNI o celular...'
+                ? 'Nombre o Código UNI...'
+                : 'Nombre, Código UNI o Celular...'
             }
             className="w-full md:w-64 bg-[#030617] border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 placeholder:text-slate-600"
           />

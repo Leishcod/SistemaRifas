@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { PromoCode, Sale, SaleStatus, SessionUser } from '../types';
 import { PROMO_CODES } from '../data/students';
-import { getSales, updateSaleStatusAsync, fetchSalesFromSupabase, generateWhatsAppLink } from '../utils/storage';
+import { getSales, updateSaleStatusAsync, fetchSalesFromSupabase, generateWhatsAppLink, matchesSaleSearch } from '../utils/storage';
 import { getAuthSession, clearAuthSession } from '../utils/auth';
 import { LoginForm } from './LoginForm';
 
@@ -131,22 +131,9 @@ export const AdminDashboard: React.FC = () => {
       return false;
     }
 
-    // Search term: coincidencia exacta solo por Código UNI del vendedor o Teléfono del comprador
-    if (searchTerm.trim()) {
-      const cleanTerm = searchTerm.trim().toUpperCase();
-      const cleanDigits = searchTerm.replace(/\D/g, '');
-      const sellerCode = sale.sellerStudentCode.trim().toUpperCase();
-      const buyerDigits = sale.buyerPhone.replace(/\D/g, '');
-
-      const matchSellerCode = sellerCode === cleanTerm;
-      const matchBuyerPhone =
-        cleanDigits.length >= 9 &&
-        (buyerDigits === cleanDigits ||
-          (cleanDigits.startsWith('51') && cleanDigits.slice(2) === buyerDigits));
-
-      if (!matchSellerCode && !matchBuyerPhone) {
-        return false;
-      }
+    // Search term: nombre parcial, o código UNI / celular exacto
+    if (!matchesSaleSearch(sale, searchTerm)) {
+      return false;
     }
 
     return true;
@@ -323,7 +310,7 @@ export const AdminDashboard: React.FC = () => {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por código UNI o celular..."
+            placeholder="Nombre, Código UNI o Celular..."
             className="w-full md:w-64 bg-[#030617] border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 placeholder:text-slate-600"
           />
 

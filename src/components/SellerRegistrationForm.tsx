@@ -503,7 +503,7 @@ export const SellerRegistrationForm: React.FC = () => {
             {/* Total Display: S/. y el monto en una sola línea fija sin quebrarse */}
             <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between">
               <span className="text-xs text-slate-300">Total a verificar en voucher:</span>
-              <span className="text-lg sm:text-xl font-heading font-extrabold text-cyan-300 whitespace-nowrap">
+              <span className="text-lg sm:text-xl font-heading fonent-extrabold text-cyan-300 whitespace-nowrap">
                 S/. {(ticketsCount * TICKET_PRICE).toFixed(2)}
               </span>
             </div>
