@@ -25,6 +25,31 @@ export const AdminDashboard: React.FC = () => {
     });
   }, []);
 
+  // Sincronización en tiempo real cada 5s y al volver a la pestaña (para múltiples dispositivos)
+  useEffect(() => {
+    if (!authUser || authUser.role !== 'ceiis') return;
+
+    const syncSales = () => {
+      fetchSalesFromSupabase().then((data) => {
+        setSales(data);
+        setSelectedVoucherSale((prev) =>
+          prev ? data.find((s) => s.id === prev.id) || prev : null
+        );
+      });
+    };
+
+    const interval = setInterval(syncSales, 5000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncSales();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [authUser?.studentCode, authUser?.role]);
+
   const loadSales = () => {
     setSales(getSales());
   };

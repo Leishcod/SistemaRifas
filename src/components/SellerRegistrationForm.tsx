@@ -155,16 +155,58 @@ export const SellerRegistrationForm: React.FC = () => {
       return;
     }
 
-    // Comprobar tamaño (máximo 8MB)
-    if (file.size > 8 * 1024 * 1024) {
-      alert('La imagen no debe superar los 8MB.');
+    // Comprobar tamaño (máximo 15MB antes de comprimir)
+    if (file.size > 15 * 1024 * 1024) {
+      alert('La imagen no debe superar los 15MB.');
       return;
     }
 
     setVoucherFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
-      setVoucherImage(reader.result as string);
+      const originalDataUrl = reader.result as string;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const MAX_SIDE = 1280;
+          let { width, height } = img;
+          if (width > MAX_SIDE || height > MAX_SIDE) {
+            if (width >= height) {
+              height = Math.round((height * MAX_SIDE) / width);
+              width = MAX_SIDE;
+            } else {
+              width = Math.round((width * MAX_SIDE) / height);
+              height = MAX_SIDE;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            setVoucherImage(originalDataUrl);
+            return;
+          }
+
+          // Fondo blanco por si la imagen tuviera canal alfa
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          // Usar la versión comprimida solo si realmente pesa menos o fue redimensionada
+          setVoucherImage(
+            compressedDataUrl.length < originalDataUrl.length ? compressedDataUrl : originalDataUrl
+          );
+        } catch {
+          setVoucherImage(originalDataUrl);
+        }
+      };
+      img.onerror = () => {
+        setVoucherImage(originalDataUrl);
+      };
+      img.src = originalDataUrl;
     };
     reader.readAsDataURL(file);
   };
