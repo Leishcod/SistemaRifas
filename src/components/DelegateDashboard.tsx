@@ -141,16 +141,20 @@ export const DelegateDashboard: React.FC = () => {
       return false;
     }
 
-    // Search term
+    // Search term: coincidencia exacta solo por Código UNI del vendedor o Teléfono del comprador
     if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      const matchBuyer = sale.buyerName.toLowerCase().includes(term);
-      const matchSeller =
-        sale.sellerName.toLowerCase().includes(term) ||
-        sale.sellerStudentCode.toLowerCase().includes(term);
-      const matchTickets = sale.ticketNumbers.some((n) => String(n).includes(term));
-      const matchPhone = sale.buyerPhone.includes(term);
-      if (!matchBuyer && !matchSeller && !matchTickets && !matchPhone) {
+      const cleanTerm = searchTerm.trim().toUpperCase();
+      const cleanDigits = searchTerm.replace(/\D/g, '');
+      const sellerCode = sale.sellerStudentCode.trim().toUpperCase();
+      const buyerDigits = sale.buyerPhone.replace(/\D/g, '');
+
+      const matchSellerCode = sellerCode === cleanTerm;
+      const matchBuyerPhone =
+        cleanDigits.length >= 9 &&
+        (buyerDigits === cleanDigits ||
+          (cleanDigits.startsWith('51') && cleanDigits.slice(2) === buyerDigits));
+
+      if (!matchSellerCode && !matchBuyerPhone) {
         return false;
       }
     }
@@ -206,11 +210,10 @@ export const DelegateDashboard: React.FC = () => {
     }))
     .filter((seller) => {
       if (!searchTerm.trim()) return true;
-      const term = searchTerm.toLowerCase();
+      const term = searchTerm.trim().toLowerCase();
       return (
         seller.fullName.toLowerCase().includes(term) ||
-        seller.studentCode.toLowerCase().includes(term) ||
-        seller.ticketNumbers.some((n) => String(n).includes(term))
+        seller.studentCode.toLowerCase().includes(term)
       );
     })
     .sort((a, b) => b.ticketsCount - a.ticketsCount || a.fullName.localeCompare(b.fullName));
@@ -307,9 +310,8 @@ export const DelegateDashboard: React.FC = () => {
             value={statusFilter}
             disabled={showSellersView}
             onChange={(e) => setStatusFilter(e.target.value as any)}
-            className={`w-full md:w-auto bg-[#030617] border border-cyan-500/30 rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 transition-opacity ${
-              showSellersView ? 'opacity-40 cursor-not-allowed' : ''
-            }`}
+            className={`w-full md:w-auto bg-[#030617] border border-cyan-500/30 rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 transition-opacity ${showSellersView ? 'opacity-40 cursor-not-allowed' : ''
+              }`}
           >
             <option value="all">Todos los Estados</option>
             <option value="pending">Pendientes</option>
@@ -321,11 +323,10 @@ export const DelegateDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowSellersView((prev) => !prev)}
-            className={`col-span-2 md:col-span-1 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap ${
-              showSellersView
+            className={`col-span-2 md:col-span-1 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap ${showSellersView
                 ? 'bg-cyan-500 text-[#000c18] border-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.3)]'
                 : 'bg-cyan-950/60 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300'
-            }`}
+              }`}
           >
             {showSellersView ? 'Ver Ventas' : 'Ver Vendedores'}
           </button>
@@ -339,8 +340,8 @@ export const DelegateDashboard: React.FC = () => {
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={
               showSellersView
-                ? 'Buscar vendedor, código UNI o boleto...'
-                : 'Buscar comprador, vendedor o boleto...'
+                ? 'Buscar por código UNI o nombre...'
+                : 'Buscar por código UNI o celular...'
             }
             className="w-full md:w-64 bg-[#030617] border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 placeholder:text-slate-600"
           />
@@ -421,133 +422,133 @@ export const DelegateDashboard: React.FC = () => {
         <div className="glass-panel rounded-2xl border border-cyan-500/20 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-[#030617] text-slate-400 text-[11px] uppercase font-bold tracking-wider border-b border-cyan-500/20">
-              <tr>
-                <th className="py-3 px-4">Voucher</th>
-                <th className="py-3 px-4">Boletos</th>
-                <th className="py-3 px-4">Comprador</th>
-                <th className="py-3 px-4">Vendedor (Estudiante)</th>
-                <th className="py-3 px-4">Código</th>
-                <th className="py-3 px-4">Monto</th>
-                <th className="py-3 px-4">Estado</th>
-                <th className="py-3 px-4 text-center">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5 font-normal">
-              {filteredSales.length === 0 ? (
+              <thead className="bg-[#030617] text-slate-400 text-[11px] uppercase font-bold tracking-wider border-b border-cyan-500/20">
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-500 text-xs">
-                    No se encontraron registros de ventas para tu código con los filtros seleccionados.
-                  </td>
+                  <th className="py-3 px-4">Voucher</th>
+                  <th className="py-3 px-4">Boletos</th>
+                  <th className="py-3 px-4">Comprador</th>
+                  <th className="py-3 px-4">Vendedor (Estudiante)</th>
+                  <th className="py-3 px-4">Código</th>
+                  <th className="py-3 px-4">Monto</th>
+                  <th className="py-3 px-4">Estado</th>
+                  <th className="py-3 px-4 text-center">Acciones</th>
                 </tr>
-              ) : (
-                filteredSales.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-white/[0.02] transition-colors">
-                    {/* Voucher preview */}
-                    <td className="py-3 px-4">
-                      <button
-                        onClick={() => setSelectedVoucherSale(sale)}
-                        className="w-10 h-10 rounded-lg overflow-hidden border border-cyan-500/30 hover:border-cyan-400 transition-colors relative group block bg-[#030617]"
-                        title="Ver comprobante"
-                      >
-                        <img
-                          src={sale.voucherImage}
-                          alt="Voucher"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] text-white font-bold transition-opacity">
-                          Ver
-                        </div>
-                      </button>
-                    </td>
-
-                    {/* Ticket numbers */}
-                    <td className="py-3 px-4">
-                      <div className="flex flex-wrap gap-1 max-w-[140px]">
-                        {sale.ticketNumbers.map((num) => (
-                          <span
-                            key={num}
-                            className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px]"
-                          >
-                            N°{num}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="text-[10px] text-slate-400 block mt-0.5">
-                        {sale.ticketsCount} boleto(s)
-                      </span>
-                    </td>
-
-                    {/* Buyer */}
-                    <td className="py-3 px-4">
-                      <p className="font-semibold text-white">{sale.buyerName}</p>
-                      <p className="text-slate-400 font-mono text-[11px]">+51 {sale.buyerPhone}</p>
-                    </td>
-
-                    {/* Seller */}
-                    <td className="py-3 px-4">
-                      <p className="font-semibold text-cyan-200">{sale.sellerName}</p>
-                      <p className="text-slate-400 font-mono text-[11px]">
-                        {sale.sellerStudentCode}
-                      </p>
-                    </td>
-
-                    {/* Promo Code: En móvil muestra solo el número para ahorrar espacio, en PC muestra Código [num] */}
-                    <td className="py-3 px-3 sm:px-4">
-                      <span className="px-2 py-0.5 sm:py-1 rounded-md bg-blue-950/60 border border-blue-500/40 text-blue-300 font-bold text-[11px] whitespace-nowrap inline-block text-center">
-                        {sale.promoCode === 'CEIIS' ? (
-                          'CEIIS'
-                        ) : (
-                          <>
-                            <span className="sm:hidden">{sale.promoCode}</span>
-                            <span className="hidden sm:inline">Código {sale.promoCode}</span>
-                          </>
-                        )}
-                      </span>
-                    </td>
-
-                    {/* Amount: Fuente compacta y en una sola línea fija */}
-                    <td className="py-3 px-3 sm:px-4">
-                      <p className="font-heading font-bold text-white text-xs sm:text-sm whitespace-nowrap">
-                        S/. {sale.totalAmount.toFixed(2)}
-                      </p>
-                    </td>
-
-                    {/* Status Badge */}
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${sale.status === 'verified'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : sale.status === 'rejected'
-                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          }`}
-                      >
-                        {sale.status === 'verified'
-                          ? 'Aprobado'
-                          : sale.status === 'rejected'
-                            ? 'Rechazado'
-                            : 'Pendiente'}
-                      </span>
-                    </td>
-
-                    {/* Actions: SOLO VER para delegados */}
-                    <td className="py-3 px-4 text-center">
-                      <button
-                        onClick={() => setSelectedVoucherSale(sale)}
-                        title="Ver Comprobante"
-                        className="px-3 py-1.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold transition-colors"
-                      >
-                        Ver
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-white/5 font-normal">
+                {filteredSales.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-slate-500 text-xs">
+                      No se encontraron registros de ventas para tu código con los filtros seleccionados.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filteredSales.map((sale) => (
+                    <tr key={sale.id} className="hover:bg-white/[0.02] transition-colors">
+                      {/* Voucher preview */}
+                      <td className="py-3 px-4">
+                        <button
+                          onClick={() => setSelectedVoucherSale(sale)}
+                          className="w-10 h-10 rounded-lg overflow-hidden border border-cyan-500/30 hover:border-cyan-400 transition-colors relative group block bg-[#030617]"
+                          title="Ver comprobante"
+                        >
+                          <img
+                            src={sale.voucherImage}
+                            alt="Voucher"
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] text-white font-bold transition-opacity">
+                            Ver
+                          </div>
+                        </button>
+                      </td>
+
+                      {/* Ticket numbers */}
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap gap-1 max-w-[140px]">
+                          {sale.ticketNumbers.map((num) => (
+                            <span
+                              key={num}
+                              className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px]"
+                            >
+                              N°{num}
+                            </span>
+                          ))}
+                        </div>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">
+                          {sale.ticketsCount} boleto(s)
+                        </span>
+                      </td>
+
+                      {/* Buyer */}
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-white">{sale.buyerName}</p>
+                        <p className="text-slate-400 font-mono text-[11px]">+51 {sale.buyerPhone}</p>
+                      </td>
+
+                      {/* Seller */}
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-cyan-200">{sale.sellerName}</p>
+                        <p className="text-slate-400 font-mono text-[11px]">
+                          {sale.sellerStudentCode}
+                        </p>
+                      </td>
+
+                      {/* Promo Code: En móvil muestra solo el número para ahorrar espacio, en PC muestra Código [num] */}
+                      <td className="py-3 px-3 sm:px-4">
+                        <span className="px-2 py-0.5 sm:py-1 rounded-md bg-blue-950/60 border border-blue-500/40 text-blue-300 font-bold text-[11px] whitespace-nowrap inline-block text-center">
+                          {sale.promoCode === 'CEIIS' ? (
+                            'CEIIS'
+                          ) : (
+                            <>
+                              <span className="sm:hidden">{sale.promoCode}</span>
+                              <span className="hidden sm:inline">Código {sale.promoCode}</span>
+                            </>
+                          )}
+                        </span>
+                      </td>
+
+                      {/* Amount: Fuente compacta y en una sola línea fija */}
+                      <td className="py-3 px-3 sm:px-4">
+                        <p className="font-heading font-bold text-white text-xs sm:text-sm whitespace-nowrap">
+                          S/. {sale.totalAmount.toFixed(2)}
+                        </p>
+                      </td>
+
+                      {/* Status Badge */}
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${sale.status === 'verified'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : sale.status === 'rejected'
+                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                            }`}
+                        >
+                          {sale.status === 'verified'
+                            ? 'Aprobado'
+                            : sale.status === 'rejected'
+                              ? 'Rechazado'
+                              : 'Pendiente'}
+                        </span>
+                      </td>
+
+                      {/* Actions: SOLO VER para delegados */}
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          onClick={() => setSelectedVoucherSale(sale)}
+                          title="Ver Comprobante"
+                          className="px-3 py-1.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold transition-colors"
+                        >
+                          Ver
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
       )}
 
       {/* Voucher Inspection Modal (SOLO LECTURA PARA DELEGADOS: Sin Aprobar ni Rechazar) */}
