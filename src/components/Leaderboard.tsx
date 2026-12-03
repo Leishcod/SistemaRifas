@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import type { PromoStats, PublicSaleSummary } from '../types';
-import { computePromoStats, fetchPublicSalesSummaryAsync } from '../utils/storage';
+import type { PromoStats, TopSellerInfo } from '../types';
+import { buildEmptyPromoStats, fetchLeaderboardDataAsync } from '../utils/storage';
 import { TARGET_PER_PROMO, TOTAL_EXPECTED_TICKETS } from '../data/students';
 
 // Importación automática de imágenes .webp dentro de src/assets/Codigos/
@@ -24,75 +24,21 @@ function getCodigoImageUrl(promoCode: string): string | null {
   return null;
 }
 
-interface TopSellerInfo {
-  sellerStudentCode: string;
-  sellerName: string;
-  promoCode: string;
-  totalTickets: number;
-  ticketNumbers: number[];
-  lastSaleAt: number;
-}
-
 export const Leaderboard: React.FC = () => {
   const [stats, setStats] = useState<PromoStats[]>([]);
   const [selectedPromoFilter, setSelectedPromoFilter] = useState<string>('all');
   const [topSeller, setTopSeller] = useState<TopSellerInfo | null>(null);
 
-  const calculateTopSeller = (sales: PublicSaleSummary[]) => {
-    // Filtrar solo ventas no rechazadas
-    const activeSales = sales.filter((s) => s.status !== 'rejected');
-    const sellerMap = new Map<string, TopSellerInfo>();
-
-    for (const s of activeSales) {
-      const code = s.sellerStudentCode.toUpperCase();
-      const saleTime = new Date(s.createdAt).getTime() || 0;
-      const existing = sellerMap.get(code);
-      if (existing) {
-        existing.totalTickets += s.ticketsCount;
-        existing.ticketNumbers.push(...s.ticketNumbers);
-        if (saleTime > existing.lastSaleAt) {
-          existing.lastSaleAt = saleTime;
-        }
-      } else {
-        sellerMap.set(code, {
-          sellerStudentCode: code,
-          sellerName: s.sellerName,
-          promoCode: s.promoCode,
-          totalTickets: s.ticketsCount,
-          ticketNumbers: [...s.ticketNumbers],
-          lastSaleAt: saleTime,
-        });
-      }
-    }
-
-    const sortedSellers = Array.from(sellerMap.values()).sort((a, b) => {
-      if (b.totalTickets !== a.totalTickets) {
-        return b.totalTickets - a.totalTickets;
-      }
-      // En caso de empate, gana quien alcanzó primero esa marca (menor timestamp)
-      return a.lastSaleAt - b.lastSaleAt;
-    });
-
-    if (sortedSellers.length > 0 && sortedSellers[0].totalTickets > 0) {
-      // Ordenar números de boletos de menor a mayor
-      sortedSellers[0].ticketNumbers.sort((a, b) => a - b);
-      setTopSeller(sortedSellers[0]);
-    } else {
-      setTopSeller(null);
-    }
-  };
-
   useEffect(() => {
     const syncLeaderboard = () => {
-      fetchPublicSalesSummaryAsync().then((sales) => {
-        const liveStats = computePromoStats(sales);
-        liveStats.sort((a, b) => b.soldTickets - a.soldTickets);
-        setStats(liveStats);
-        calculateTopSeller(sales);
+      fetchLeaderboardDataAsync().then((res) => {
+        if (!res) return;
+        setStats(res.promoStats);
+        setTopSeller(res.topSeller);
       });
     };
 
-    setStats(computePromoStats([]));
+    setStats(buildEmptyPromoStats());
     syncLeaderboard();
 
     // Refresh continuo cada 5s para sincronizar en tiempo real

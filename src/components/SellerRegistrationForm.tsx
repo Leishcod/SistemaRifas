@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import type { PromoCode, PublicSaleSummary, Sale, Student } from '../types';
+import type { PromoCode, Sale, Student } from '../types';
 import { PROMO_CODES, TICKET_PRICE, TARGET_PER_PROMO } from '../data/students';
-import { findStudentByCodeAsync, createSaleAsync, fetchPublicSalesSummaryAsync } from '../utils/storage';
+import { findStudentByCodeAsync, createSaleAsync, fetchSellerTicketCountAsync } from '../utils/storage';
 import { VirtualTicketCard } from './VirtualTicketCard';
 
 export const SellerRegistrationForm: React.FC = () => {
@@ -24,7 +24,6 @@ export const SellerRegistrationForm: React.FC = () => {
   // Success State
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
   const [sellerSalesCount, setSellerSalesCount] = useState<number>(0);
-  const [publicSales, setPublicSales] = useState<PublicSaleSummary[]>([]);
 
   // Initialize and check code on mount or when inputs change
   const [unidentifiedCode, setUnidentifiedCode] = useState<string | null>(null);
@@ -42,12 +41,9 @@ export const SellerRegistrationForm: React.FC = () => {
     if (studentCodeInput.trim() && initialPromo) {
       handleVerifyStudent(studentCodeInput, initialPromo, false);
     }
-    fetchPublicSalesSummaryAsync().then((summary) => {
-      setPublicSales(summary);
-      if (studentCodeInput.trim()) {
-        updateSellerProgress(studentCodeInput, summary);
-      }
-    });
+    if (studentCodeInput.trim()) {
+      updateSellerProgress(studentCodeInput);
+    }
   }, []);
 
   const handleVerifyStudent = async (code: string, promo: PromoCode | '', showError = true, autoSelect = false) => {
@@ -133,13 +129,10 @@ export const SellerRegistrationForm: React.FC = () => {
     updateSellerProgress(cleanCode);
   };
 
-  const updateSellerProgress = (code: string, salesList: PublicSaleSummary[] = publicSales) => {
-    // Solo contar ventas no rechazadas para el avance del vendedor
-    const mySales = salesList.filter(
-      (s) => s.sellerStudentCode.toUpperCase() === code.toUpperCase() && s.status !== 'rejected'
-    );
-    const totalSold = mySales.reduce((acc, s) => acc + s.ticketsCount, 0);
-    setSellerSalesCount(totalSold);
+  const updateSellerProgress = (code: string) => {
+    fetchSellerTicketCountAsync(code).then((totalSold) => {
+      setSellerSalesCount(totalSold);
+    });
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -259,10 +252,7 @@ export const SellerRegistrationForm: React.FC = () => {
       });
 
       setCompletedSale(newSale);
-      fetchPublicSalesSummaryAsync().then((summary) => {
-        setPublicSales(summary);
-        updateSellerProgress(authenticatedSeller.studentCode, summary);
-      });
+      updateSellerProgress(authenticatedSeller.studentCode);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Hubo un error al procesar el registro. Inténtalo nuevamente.';
       alert(errorMsg);

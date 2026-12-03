@@ -30,15 +30,12 @@ export interface SessionUser {
   sessionToken: string;
 }
 
-export interface PublicSaleSummary {
+export interface TopSellerInfo {
   sellerStudentCode: string;
   sellerName: string;
-  promoCode: PromoCode;
-  ticketsCount: number;
+  promoCode: string;
+  totalTickets: number;
   ticketNumbers: number[];
-  totalAmount: number;
-  status: SaleStatus;
-  createdAt: string;
 }
 
 export type SaleStatus = 'pending' | 'verified' | 'rejected';

@@ -1,5 +1,5 @@
-import type { PromoCode, Sale, Student, PromoStats, SaleStatus, PublicSaleSummary } from '../types';
-import { INITIAL_STUDENTS, PROMO_CODES, TARGET_PER_PROMO, TICKET_PRICE } from '../data/students';
+import type { PromoCode, Sale, Student, PromoStats, SaleStatus, TopSellerInfo } from '../types';
+import { INITIAL_STUDENTS, PROMO_CODES, TARGET_PER_PROMO } from '../data/students';
 import { supabase } from '../lib/supabase';
 
 const AUTH_SALES_SESSION_KEY = 'ceiis_rifas_auth_sales_v1';
@@ -27,20 +27,6 @@ function mapDbToSale(row: any): Sale {
     totalAmount: Number(row.total_amount),
     voucherImage: row.voucher_url || '',
     notes: row.notes || undefined,
-    status: (row.status || 'pending') as SaleStatus,
-    createdAt: row.created_at,
-  };
-}
-
-function mapDbToPublicSummary(row: any): PublicSaleSummary {
-  const count = Number(row.tickets_count) || (row.ticket_numbers?.length || 1);
-  return {
-    sellerStudentCode: row.seller_student_code || '',
-    sellerName: row.seller_name || '',
-    promoCode: row.promo_code as PromoCode,
-    ticketsCount: count,
-    ticketNumbers: row.ticket_numbers || [],
-    totalAmount: Number(row.total_amount),
     status: (row.status || 'pending') as SaleStatus,
     createdAt: row.created_at,
   };
@@ -180,19 +166,80 @@ export async function fetchStudentsByPromoFromSupabase(
 }
 
 // ---------------------------------------------------------------------------
-// Ventas Públicas (sin PII ni vouchers, solo métricas y búsqueda pública)
+// Ranking y Progreso Público (calculado en servidor, sin exponer lista de ventas)
 // ---------------------------------------------------------------------------
-export async function fetchPublicSalesSummaryAsync(): Promise<PublicSaleSummary[]> {
+function buildEmptyPromoStats(): PromoStats[] {
+  return PROMO_CODES.map((promo) => ({
+    promoCode: promo,
+    targetTickets: TARGET_PER_PROMO,
+    soldTickets: 0,
+    totalAmount: 0,
+    verifiedTickets: 0,
+    pendingTickets: 0,
+    sellersCount: 0,
+  }));
+}
+
+export async function fetchLeaderboardDataAsync(): Promise<{
+  promoStats: PromoStats[];
+  topSeller: TopSellerInfo | null;
+} | null> {
   cleanupLegacyStorage();
   try {
-    const { data, error } = await supabase.rpc('get_public_sales_summary');
-    if (!error && Array.isArray(data)) {
-      return data.map(mapDbToPublicSummary);
+    const { data, error } = await supabase.rpc('get_leaderboard_data');
+    if (error || !data) return null;
+
+    const rawStats: any[] = Array.isArray(data.promo_stats) ? data.promo_stats : [];
+    const statsMap = new Map<string, any>();
+    for (const row of rawStats) {
+      statsMap.set(row.promo_code, row);
+    }
+
+    const promoStats: PromoStats[] = PROMO_CODES.map((promo) => {
+      const row = statsMap.get(promo);
+      return {
+        promoCode: promo,
+        targetTickets: TARGET_PER_PROMO,
+        soldTickets: Number(row?.sold_tickets) || 0,
+        totalAmount: Number(row?.total_amount) || 0,
+        verifiedTickets: Number(row?.verified_tickets) || 0,
+        pendingTickets: Number(row?.pending_tickets) || 0,
+        sellersCount: Number(row?.sellers_count) || 0,
+      };
+    }).sort((a, b) => b.soldTickets - a.soldTickets);
+
+    const rawTop = data.top_seller;
+    const topSeller: TopSellerInfo | null = rawTop
+      ? {
+          sellerStudentCode: rawTop.seller_student_code || '',
+          sellerName: rawTop.seller_name || '',
+          promoCode: rawTop.promo_code || '',
+          totalTickets: Number(rawTop.total_tickets) || 0,
+          ticketNumbers: Array.isArray(rawTop.ticket_numbers) ? rawTop.ticket_numbers : [],
+        }
+      : null;
+
+    return { promoStats, topSeller };
+  } catch (err) {
+    console.warn('Error obteniendo ranking agregado:', err);
+    return null;
+  }
+}
+
+export async function fetchSellerTicketCountAsync(sellerCode: string): Promise<number> {
+  const code = sellerCode.trim().toUpperCase();
+  if (code.length < 8) return 0;
+  try {
+    const { data, error } = await supabase.rpc('get_seller_ticket_count', {
+      p_seller_code: code,
+    });
+    if (!error && typeof data === 'number') {
+      return data;
     }
   } catch (err) {
-    console.warn('Error obteniendo resumen público de ventas:', err);
+    console.warn('Error obteniendo conteo de vendedor:', err);
   }
-  return [];
+  return 0;
 }
 
 export async function lookupPublicTicketAsync(
@@ -361,36 +408,7 @@ export async function updateSaleStatusAsync(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Estadísticas para Ranking / Leaderboard
-// ---------------------------------------------------------------------------
-export function computePromoStats(sales: Array<Sale | PublicSaleSummary>): PromoStats[] {
-  const activeSales = sales.filter((s) => s.status !== 'rejected');
-
-  return PROMO_CODES.map((promo) => {
-    const promoSales = activeSales.filter((s) => s.promoCode === promo);
-    const soldTickets = promoSales.reduce((acc, s) => acc + s.ticketsCount, 0);
-    const totalAmount = promoSales.reduce((acc, s) => acc + s.totalAmount, 0);
-    const verifiedTickets = promoSales
-      .filter((s) => s.status === 'verified')
-      .reduce((acc, s) => acc + s.ticketsCount, 0);
-    const pendingTickets = promoSales
-      .filter((s) => s.status === 'pending')
-      .reduce((acc, s) => acc + s.ticketsCount, 0);
-
-    const sellersCount = new Set(promoSales.map((s) => s.sellerStudentCode)).size;
-
-    return {
-      promoCode: promo,
-      targetTickets: TARGET_PER_PROMO,
-      soldTickets,
-      totalAmount,
-      verifiedTickets,
-      pendingTickets,
-      sellersCount,
-    };
-  });
-}
+export { buildEmptyPromoStats };
 
 // ---------------------------------------------------------------------------
 // Búsqueda y Generación de Enlace WhatsApp
