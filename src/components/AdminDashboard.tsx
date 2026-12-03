@@ -215,18 +215,25 @@ export const AdminDashboard: React.FC = () => {
       'Estado',
     ];
 
+    const escapeCsvCell = (raw: string | number) => {
+      const str = String(raw ?? '');
+      // Prevenir CSV/Excel Formula Injection si un campo empieza con =, +, -, @, tab o retorno
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+
     const rows = filteredSales.map((s) => [
-      s.id,
-      new Date(s.createdAt).toLocaleString('es-PE'),
-      s.promoCode,
-      s.sellerStudentCode,
-      `"${s.sellerName.replace(/"/g, '""')}"`,
-      `"${s.buyerName.replace(/"/g, '""')}"`,
-      s.buyerPhone,
+      escapeCsvCell(s.id),
+      escapeCsvCell(new Date(s.createdAt).toLocaleString('es-PE')),
+      escapeCsvCell(s.promoCode),
+      escapeCsvCell(s.sellerStudentCode),
+      escapeCsvCell(s.sellerName),
+      escapeCsvCell(s.buyerName),
+      escapeCsvCell(s.buyerPhone),
       s.ticketsCount,
-      `"${s.ticketNumbers.join(', ')}"`,
+      escapeCsvCell(s.ticketNumbers.join(', ')),
       s.totalAmount.toFixed(2),
-      s.status,
+      escapeCsvCell(s.status),
     ]);
 
     const csvContent =

@@ -225,8 +225,8 @@ export const SellerRegistrationForm: React.FC = () => {
       return;
     }
 
-    if (ticketsCount < 1) {
-      alert('Debes asignar al menos 1 rifa.');
+    if (ticketsCount < 1 || ticketsCount > 30) {
+      alert('Puedes asignar entre 1 y 30 boletos por registro.');
       return;
     }
 
@@ -517,7 +517,7 @@ export const SellerRegistrationForm: React.FC = () => {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setTicketsCount(ticketsCount + 1)}
+                    onClick={() => setTicketsCount(Math.min(30, ticketsCount + 1))}
                     className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/5 hover:bg-white/10 text-white font-bold flex items-center justify-center transition-colors active:scale-95 text-xs sm:text-sm"
                   >
                     +

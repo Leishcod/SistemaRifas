@@ -304,6 +304,9 @@ export async function createSaleAsync(data: {
     if (msg.includes('NO_HAY_BOLETOS_DISPONIBLES')) {
       throw new Error('No hay suficientes boletos disponibles en este momento.');
     }
+    if (msg.includes('CANTIDAD_INVALIDA')) {
+      throw new Error('Solo puedes asignar entre 1 y 30 boletos por registro.');
+    }
     if (msg.includes('TELEFONO_INVALIDO')) {
       throw new Error('El celular del comprador debe tener 9 dígitos y empezar con 9.');
     }
