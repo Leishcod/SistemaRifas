@@ -17,6 +17,9 @@ pnpm-debug.log*
 .env
 .env.production
 
+# logs de auditoría
+supabase_logs.csv
+
 # macOS-specific files
 .DS_Store
 

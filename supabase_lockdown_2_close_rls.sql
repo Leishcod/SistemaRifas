@@ -81,13 +81,9 @@ WITH CHECK (
 );
 
 -- ------------------------------------------------------------------------------
--- 3. Limpiar archivos maliciosos y registros inyectados/falsos detectados en auditoría
+-- 3. Limpiar registros inyectados/falsos detectados en auditoría
+--    (Nota: los archivos 'dato.*' en Storage se borran desde Storage -> vouchers)
 -- ------------------------------------------------------------------------------
--- Archivos de prueba subidos por curl (dato.php, dato.html, dato.xml, dato.png)
-DELETE FROM storage.objects
-WHERE bucket_id = 'vouchers'
-  AND name IN ('dato.php', 'dato.html', 'dato.xml', 'dato.png');
-
 -- Filas inyectadas con payload HTML/base64 de 1 byte o registros pendientes N°176, N°183, N°231, N°232
 DELETE FROM public.sales
 WHERE voucher_url LIKE 'data:text/html%'
@@ -103,22 +99,13 @@ CHECK (
 ) NOT VALID;
 
 -- ------------------------------------------------------------------------------
--- 4. ROTAR Y ENCRIPTAR CONTRASEÑAS CON BCRYPT (automático vía trigger) + INVALIDAR SESIONES
---    (Personaliza estas claves antes de ejecutar si deseas otras)
+-- 4. ENCRIPTAR CONTRASEÑAS ACTUALES CON BCRYPT (SIN CAMBIARLAS) + INVALIDAR SESIONES
 -- ------------------------------------------------------------------------------
 UPDATE public.students
 SET password = NULL
 WHERE role IS NULL OR role = 'ninguno';
 
-UPDATE public.students
-SET password = 'CeiisFiis#2026'
-WHERE role = 'ceiis';
-
-UPDATE public.students
-SET password = 'DeleFiis#2026'
-WHERE role = 'delegado';
-
--- Asegurar que cualquier otra clave existente quede encriptada con bcrypt
+-- Encripta con bcrypt las contraseñas existentes (vía trigger) manteniendo tus claves actuales
 UPDATE public.students
 SET password = password
 WHERE password IS NOT NULL
