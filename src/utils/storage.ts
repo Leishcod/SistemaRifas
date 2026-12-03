@@ -1,30 +1,55 @@
-import type { PromoCode, Sale, Student, PromoStats, SaleStatus } from '../types';
+import type { PromoCode, Sale, Student, PromoStats, SaleStatus, PublicSaleSummary } from '../types';
 import { INITIAL_STUDENTS, PROMO_CODES, TARGET_PER_PROMO, TICKET_PRICE } from '../data/students';
 import { supabase } from '../lib/supabase';
 
-const STUDENTS_STORAGE_KEY = 'ceiis_rifas_students_v3';
-const SALES_STORAGE_KEY = 'ceiis_rifas_sales_v2';
+const AUTH_SALES_SESSION_KEY = 'ceiis_rifas_auth_sales_v1';
+const LEGACY_STUDENTS_KEY = 'ceiis_rifas_students_v3';
+const LEGACY_SALES_KEY = 'ceiis_rifas_sales_v2';
+
+// Caché en memoria únicamente para búsquedas puntuales de esta pestaña
+const lookedUpStudentsCache = new Map<string, Student>();
 
 // ---------------------------------------------------------------------------
-// Helpers para mapear datos entre Supabase (snake_case) y TypeScript (camelCase)
+// Helpers de mapeo entre PostgreSQL (snake_case) y TypeScript (camelCase)
 // ---------------------------------------------------------------------------
 function mapDbToSale(row: any): Sale {
+  const count = Number(row.tickets_count) || (row.ticket_numbers?.length || 1);
   return {
-    id: row.id,
+    id: row.id || '',
     ticketNumbers: row.ticket_numbers || [],
-    buyerName: row.buyer_name,
-    buyerPhone: row.buyer_phone,
-    sellerStudentCode: row.seller_student_code,
-    sellerName: row.seller_name,
+    buyerName: row.buyer_name || '',
+    buyerPhone: row.buyer_phone || '',
+    sellerStudentCode: row.seller_student_code || '',
+    sellerName: row.seller_name || '',
     promoCode: row.promo_code as PromoCode,
-    ticketsCount: row.tickets_count,
-    unitPrice: Number(row.total_amount) / (row.tickets_count || 1),
+    ticketsCount: count,
+    unitPrice: Number(row.total_amount) / count,
     totalAmount: Number(row.total_amount),
-    voucherImage: row.voucher_url,
+    voucherImage: row.voucher_url || '',
     notes: row.notes || undefined,
     status: (row.status || 'pending') as SaleStatus,
     createdAt: row.created_at,
   };
+}
+
+function mapDbToPublicSummary(row: any): PublicSaleSummary {
+  const count = Number(row.tickets_count) || (row.ticket_numbers?.length || 1);
+  return {
+    sellerStudentCode: row.seller_student_code || '',
+    sellerName: row.seller_name || '',
+    promoCode: row.promo_code as PromoCode,
+    ticketsCount: count,
+    ticketNumbers: row.ticket_numbers || [],
+    totalAmount: Number(row.total_amount),
+    status: (row.status || 'pending') as SaleStatus,
+    createdAt: row.created_at,
+  };
+}
+
+export function cleanupLegacyStorage(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(LEGACY_STUDENTS_KEY);
+  localStorage.removeItem(LEGACY_SALES_KEY);
 }
 
 // ---------------------------------------------------------------------------
@@ -35,8 +60,11 @@ function dataUrlToBlob(dataUrl: string): Blob {
   if (parts.length < 2) {
     throw new Error('Formato de imagen inválido');
   }
-  const mimeMatch = parts[0].match(/data:(.*?);/);
-  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const mimeMatch = parts[0].match(/data:(image\/(?:png|jpeg|jpg|webp));/i);
+  if (!mimeMatch) {
+    throw new Error('Solo se permiten imágenes PNG, JPG o WEBP.');
+  }
+  const mime = mimeMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : mimeMatch[1].toLowerCase();
   const binary = atob(parts[1]);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
@@ -45,28 +73,28 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
-export async function uploadVoucherImage(base64Data: string, fileName?: string): Promise<string> {
+export async function uploadVoucherImage(base64Data: string, _fileName?: string): Promise<string> {
+  if (base64Data.startsWith('https://')) {
+    return base64Data;
+  }
+
+  const blob = dataUrlToBlob(base64Data);
+  if (blob.size < 100) {
+    throw new Error('El archivo de voucher está vacío o corrupto');
+  }
+
+  const rawExt = blob.type.split('/')[1]?.toLowerCase() || 'jpg';
+  const ext = ['png', 'jpeg', 'jpg', 'webp'].includes(rawExt) ? rawExt : 'jpg';
+  const randSuffix = Math.random().toString(36).substring(2, 7).replace(/[^a-z0-9]/g, '').padEnd(5, '0');
+  const filePath = `voucher_${Date.now()}_${randSuffix}.${ext}`;
+
   try {
-    // Si ya es una URL pública (ej. de supabase), devolverla directo
-    if (base64Data.startsWith('http://') || base64Data.startsWith('https://')) {
-      return base64Data;
-    }
-
-    // Convertir Base64 dataURL a Blob de forma directa (evita fallos de fetch(data:) en navegadores móviles)
-    const blob = dataUrlToBlob(base64Data);
-    if (blob.size < 100) {
-      throw new Error('El archivo de voucher está vacío o corrupto');
-    }
-
-    const ext = blob.type.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'jpg';
-    const filePath = `voucher_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-
     const { error: uploadError } = await supabase.storage
       .from('vouchers')
-      .upload(filePath, blob, { contentType: blob.type, upsert: true });
+      .upload(filePath, blob, { contentType: blob.type, upsert: false });
 
     if (uploadError) {
-      console.warn('Error subiendo a Supabase Storage, usando dataURL local:', uploadError);
+      console.warn('Error subiendo a Supabase Storage, usando dataURL validado:', uploadError);
       return base64Data;
     }
 
@@ -79,144 +107,119 @@ export async function uploadVoucherImage(base64Data: string, fileName?: string):
 }
 
 // ---------------------------------------------------------------------------
-// Estudiantes
+// Estudiantes (exclusivamente vía RPCs seguras, sin exposición masiva)
 // ---------------------------------------------------------------------------
-export function getStudents(): Student[] {
-  if (typeof window === 'undefined') return INITIAL_STUDENTS;
-  const stored = localStorage.getItem(STUDENTS_STORAGE_KEY);
-  if (!stored) {
-    localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(INITIAL_STUDENTS));
-    return INITIAL_STUDENTS;
-  }
-  try {
-    return JSON.parse(stored);
-  } catch {
-    return INITIAL_STUDENTS;
-  }
-}
-
-export async function fetchStudentsFromSupabase(): Promise<Student[]> {
-  try {
-    // PostgREST tiene un límite máximo de 1,000 filas por petición; paginamos hasta traer todos
-    const pageSize = 1000;
-    let from = 0;
-    const allRows: any[] = [];
-
-    while (true) {
-      const { data, error } = await supabase
-        .from('students')
-        .select('student_code, full_name, promo_code, role')
-        .range(from, from + pageSize - 1);
-
-      if (error || !data || data.length === 0) break;
-      allRows.push(...data);
-      if (data.length < pageSize) break;
-      from += pageSize;
-    }
-
-    if (allRows.length > 0) {
-      const list: Student[] = allRows.map((d: any) => ({
-        studentCode: d.student_code,
-        fullName: d.full_name,
-        promoCode: d.promo_code as PromoCode,
-        role: d.role ? (d.role.toLowerCase() as any) : 'ninguno',
-      }));
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(list));
-      }
-      return list;
-    }
-  } catch (err) {
-    console.warn('No se pudo conectar a Supabase students, usando cache:', err);
-  }
-  return getStudents();
-}
-
-export async function fetchStudentsByPromoFromSupabase(promoCode: PromoCode): Promise<Student[]> {
-  try {
-    const pageSize = 1000;
-    let from = 0;
-    const allRows: any[] = [];
-
-    while (true) {
-      const { data, error } = await supabase
-        .from('students')
-        .select('student_code, full_name, promo_code, role')
-        .eq('promo_code', promoCode)
-        .range(from, from + pageSize - 1);
-
-      if (error || !data || data.length === 0) break;
-      allRows.push(...data);
-      if (data.length < pageSize) break;
-      from += pageSize;
-    }
-
-    if (allRows.length > 0) {
-      return allRows.map((d: any) => ({
-        studentCode: d.student_code,
-        fullName: d.full_name,
-        promoCode: d.promo_code as PromoCode,
-        role: d.role ? (d.role.toLowerCase() as any) : 'ninguno',
-      }));
-    }
-  } catch (err) {
-    console.warn('Error cargando estudiantes del código desde Supabase:', err);
-  }
-  return getStudents().filter((s) => s.promoCode === promoCode);
-}
-
 export async function findStudentByCodeAsync(studentCode: string): Promise<Student | undefined> {
+  cleanupLegacyStorage();
   const code = studentCode.trim().toUpperCase();
-  if (!code) return undefined;
+  if (!code || code.length < 8) return undefined;
 
-  // 1. Buscar en cache local
-  const cached = findStudentByCode(code);
+  const cached = lookedUpStudentsCache.get(code);
   if (cached) return cached;
 
-  // 2. Si no está en cache (o aún no cargó), consultar directamente a Supabase
   try {
-    const { data, error } = await supabase
-      .from('students')
-      .select('student_code, full_name, promo_code, role')
-      .eq('student_code', code)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc('find_student_public', {
+      p_code: code,
+    });
 
-    if (!error && data) {
+    if (!error && data && data.length > 0) {
+      const row = data[0];
       const student: Student = {
-        studentCode: data.student_code,
-        fullName: data.full_name,
-        promoCode: data.promo_code as PromoCode,
-        role: data.role ? (data.role.toLowerCase() as any) : 'ninguno',
+        studentCode: row.student_code,
+        fullName: row.full_name,
+        promoCode: row.promo_code as PromoCode,
+        role: row.role ? (row.role.toLowerCase() as any) : 'ninguno',
       };
-      // Guardar en cache local
-      const current = getStudents();
-      if (!current.some((s) => s.studentCode.toUpperCase() === code)) {
-        current.push(student);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(current));
-        }
-      }
+      lookedUpStudentsCache.set(code, student);
       return student;
     }
+    if (!error) {
+      return undefined;
+    }
   } catch (err) {
-    console.error('Error buscando estudiante en Supabase:', err);
+    console.warn('Error consultando find_student_public:', err);
   }
 
-  return undefined;
+  // Fallback solo si no hubo conexión al servidor
+  return INITIAL_STUDENTS.find((s) => s.studentCode.toUpperCase() === code);
 }
 
-export function findStudentByCode(studentCode: string): Student | undefined {
-  const code = studentCode.trim().toUpperCase();
-  const students = getStudents();
-  return students.find((s) => s.studentCode.toUpperCase() === code);
+export async function fetchStudentsByPromoFromSupabase(
+  promoCode: PromoCode,
+  sessionToken: string
+): Promise<{ students: Student[]; unauthorized: boolean }> {
+  if (!sessionToken) {
+    return { students: [], unauthorized: true };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('get_promo_students', {
+      p_session_token: sessionToken,
+      p_promo_code: promoCode,
+    });
+
+    if (error) {
+      if (error.message?.includes('UNAUTHORIZED')) {
+        return { students: [], unauthorized: true };
+      }
+      console.warn('Error cargando estudiantes del código:', error);
+      return { students: [], unauthorized: false };
+    }
+
+    const list: Student[] = (data || []).map((d: any) => ({
+      studentCode: d.student_code,
+      fullName: d.full_name,
+      promoCode: d.promo_code as PromoCode,
+      role: d.role ? (d.role.toLowerCase() as any) : 'ninguno',
+    }));
+    return { students: list, unauthorized: false };
+  } catch (err) {
+    console.warn('Error de red cargando padrón del código:', err);
+    return { students: [], unauthorized: false };
+  }
 }
 
 // ---------------------------------------------------------------------------
-// Ventas (Sales)
+// Ventas Públicas (sin PII ni vouchers, solo métricas y búsqueda pública)
 // ---------------------------------------------------------------------------
-export function getSales(): Sale[] {
+export async function fetchPublicSalesSummaryAsync(): Promise<PublicSaleSummary[]> {
+  cleanupLegacyStorage();
+  try {
+    const { data, error } = await supabase.rpc('get_public_sales_summary');
+    if (!error && Array.isArray(data)) {
+      return data.map(mapDbToPublicSummary);
+    }
+  } catch (err) {
+    console.warn('Error obteniendo resumen público de ventas:', err);
+  }
+  return [];
+}
+
+export async function lookupPublicTicketAsync(
+  queryType: 'id' | 'phone' | 'ticket',
+  queryValue: string
+): Promise<Sale | null> {
+  try {
+    const { data, error } = await supabase.rpc('lookup_public_ticket', {
+      p_query_type: queryType,
+      p_query_value: queryValue,
+    });
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      return mapDbToSale(data[0]);
+    }
+  } catch (err) {
+    console.warn('Error consultando boleto en servidor:', err);
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Ventas Autorizadas (Panel CEIIS y Panel Delegados con sessionToken)
+// ---------------------------------------------------------------------------
+export function getCachedAuthorizedSales(): Sale[] {
   if (typeof window === 'undefined') return [];
-  const stored = localStorage.getItem(SALES_STORAGE_KEY);
+  const stored = sessionStorage.getItem(AUTH_SALES_SESSION_KEY);
   if (!stored) return [];
   try {
     return JSON.parse(stored);
@@ -225,67 +228,45 @@ export function getSales(): Sale[] {
   }
 }
 
-export function saveSales(sales: Sale[]) {
+export function saveCachedAuthorizedSales(sales: Sale[]): void {
   if (typeof window !== 'undefined') {
-    localStorage.setItem(SALES_STORAGE_KEY, JSON.stringify(sales));
+    sessionStorage.setItem(AUTH_SALES_SESSION_KEY, JSON.stringify(sales));
   }
 }
 
-export async function fetchSalesFromSupabase(): Promise<Sale[]> {
+export async function fetchAuthorizedSalesAsync(
+  sessionToken: string
+): Promise<{ sales: Sale[]; unauthorized: boolean }> {
+  cleanupLegacyStorage();
+  if (!sessionToken) {
+    return { sales: [], unauthorized: true };
+  }
+
   try {
-    // Paginar en bloques de 1,000 para no perder ventas si se superan los 1,000 registros
-    const pageSize = 1000;
-    let from = 0;
-    let hadError = false;
-    const allRows: any[] = [];
+    const { data, error } = await supabase.rpc('get_authorized_sales', {
+      p_session_token: sessionToken,
+    });
 
-    while (true) {
-      const { data, error } = await supabase
-        .from('sales')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .range(from, from + pageSize - 1);
-
-      if (error) {
-        hadError = true;
-        break;
+    if (error) {
+      if (error.message?.includes('UNAUTHORIZED')) {
+        return { sales: [], unauthorized: true };
       }
-      if (!data || data.length === 0) break;
-      allRows.push(...data);
-      if (data.length < pageSize) break;
-      from += pageSize;
+      console.warn('Error cargando ventas autorizadas:', error);
+      return { sales: getCachedAuthorizedSales(), unauthorized: false };
     }
 
-    if (!hadError) {
-      const mapped = allRows.map(mapDbToSale);
-      saveSales(mapped);
-      return mapped;
-    }
+    const mapped = (data || []).map(mapDbToSale);
+    saveCachedAuthorizedSales(mapped);
+    return { sales: mapped, unauthorized: false };
   } catch (err) {
-    console.warn('Supabase offline o error de red, usando memoria local:', err);
+    console.warn('Error de red cargando ventas autorizadas:', err);
+    return { sales: getCachedAuthorizedSales(), unauthorized: false };
   }
-  return getSales();
 }
 
-export function getNextTicketNumbers(count: number): number[] {
-  const sales = getSales();
-  // Solo se consideran asignados los números de ventas activas (pendientes o verificadas)
-  // Las ventas rechazadas liberan sus números de boletos para que puedan reutilizarse
-  const activeSales = sales.filter((s) => s.status !== 'rejected');
-  const allAssigned = new Set(activeSales.flatMap((s) => s.ticketNumbers));
-  const newNumbers: number[] = [];
-
-  let candidate = 1; // Numeración oficial del 1 al n
-  while (newNumbers.length < count) {
-    if (!allAssigned.has(candidate)) {
-      newNumbers.push(candidate);
-      allAssigned.add(candidate);
-    }
-    candidate++;
-  }
-  return newNumbers;
-}
-
+// ---------------------------------------------------------------------------
+// Creación y Actualización Atómica de Ventas (vía RPCs validadas)
+// ---------------------------------------------------------------------------
 export async function createSaleAsync(data: {
   buyerName: string;
   buyerPhone: string;
@@ -297,90 +278,90 @@ export async function createSaleAsync(data: {
   voucherFileName?: string;
   notes?: string;
 }): Promise<Sale> {
-  // Asegurar que tengamos las ventas más recientes para no colisionar con números de boletos
-  await fetchSalesFromSupabase();
-
-  const ticketNumbers = getNextTicketNumbers(data.ticketsCount);
-  const totalAmount = data.ticketsCount * TICKET_PRICE;
-  const saleId = `sale-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-
-  // Subir la imagen a Supabase Storage
   const finalVoucherUrl = await uploadVoucherImage(data.voucherImage, data.voucherFileName);
 
-  const newSale: Sale = {
-    id: saleId,
-    ticketNumbers,
-    buyerName: data.buyerName.trim().toUpperCase(),
-    buyerPhone: data.buyerPhone.trim().replace(/\D/g, ''),
-    sellerStudentCode: data.sellerStudentCode.trim().toUpperCase(),
-    sellerName: data.sellerName.trim().toUpperCase(),
-    promoCode: data.promoCode,
-    ticketsCount: data.ticketsCount,
-    unitPrice: TICKET_PRICE,
-    totalAmount,
-    voucherImage: finalVoucherUrl,
-    voucherFileName: data.voucherFileName,
-    notes: data.notes?.trim() || undefined,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-  };
+  const { data: rpcData, error } = await supabase.rpc('create_sale_safe', {
+    p_buyer_name: data.buyerName.trim(),
+    p_buyer_phone: data.buyerPhone.trim(),
+    p_seller_student_code: data.sellerStudentCode.trim().toUpperCase(),
+    p_promo_code: data.promoCode,
+    p_tickets_count: data.ticketsCount,
+    p_voucher_url: finalVoucherUrl,
+    p_notes: data.notes?.trim() || null,
+  });
 
-  // Guardar en Supabase PostgreSQL
+  if (error || !rpcData || rpcData.length === 0) {
+    const msg = error?.message || '';
+    if (msg.includes('VENDEDOR_NO_ENCONTRADO')) {
+      throw new Error('Tu código UNI no está registrado como vendedor autorizado.');
+    }
+    if (msg.includes('PROMO_NO_COINCIDE')) {
+      throw new Error('El código de promoción seleccionado no corresponde a tu usuario.');
+    }
+    if (msg.includes('VOUCHER_INVALIDO')) {
+      throw new Error('El comprobante de pago no es una imagen válida (PNG, JPG o WEBP).');
+    }
+    if (msg.includes('NO_HAY_BOLETOS_DISPONIBLES')) {
+      throw new Error('No hay suficientes boletos disponibles en este momento.');
+    }
+    if (msg.includes('TELEFONO_INVALIDO')) {
+      throw new Error('El celular del comprador debe tener 9 dígitos y empezar con 9.');
+    }
+    throw new Error('No se pudo registrar la venta en el servidor. Inténtalo nuevamente.');
+  }
+
+  return mapDbToSale(rpcData[0]);
+}
+
+export async function updateSaleStatusAsync(
+  saleId: string,
+  status: SaleStatus,
+  sessionToken: string
+): Promise<{ ok: boolean; unauthorized?: boolean; error?: string }> {
+  if (!sessionToken) {
+    return { ok: false, unauthorized: true };
+  }
+
   try {
-    const { error } = await supabase.from('sales').insert({
-      id: newSale.id,
-      buyer_name: newSale.buyerName,
-      buyer_phone: newSale.buyerPhone,
-      seller_student_code: newSale.sellerStudentCode,
-      seller_name: newSale.sellerName,
-      promo_code: newSale.promoCode,
-      tickets_count: newSale.ticketsCount,
-      ticket_numbers: newSale.ticketNumbers,
-      total_amount: newSale.totalAmount,
-      voucher_url: finalVoucherUrl,
-      notes: newSale.notes || null,
-      status: 'pending',
-      created_at: newSale.createdAt,
+    const { data, error } = await supabase.rpc('update_sale_status_safe', {
+      p_session_token: sessionToken,
+      p_sale_id: saleId,
+      p_new_status: status,
     });
 
     if (error) {
-      console.error('Error insertando en Supabase:', error);
+      if (error.message?.includes('UNAUTHORIZED')) {
+        return { ok: false, unauthorized: true };
+      }
+      if (error.message?.includes('BOLETOS_YA_REASIGNADOS')) {
+        return {
+          ok: false,
+          error: 'No se puede reactivar esta venta porque sus números de boleto ya fueron asignados a otro comprador.',
+        };
+      }
+      return { ok: false, error: 'Error actualizando el estado en Supabase.' };
     }
-  } catch (err) {
-    console.error('Fallo de red en insert de Supabase:', err);
-  }
 
-  // Guardar en caché local
-  const currentSales = getSales();
-  currentSales.unshift(newSale);
-  saveSales(currentSales);
+    if (data) {
+      const cached = getCachedAuthorizedSales();
+      const idx = cached.findIndex((s) => s.id === saleId);
+      if (idx !== -1) {
+        cached[idx].status = status;
+        saveCachedAuthorizedSales(cached);
+      }
+    }
 
-  return newSale;
-}
-
-export async function updateSaleStatusAsync(saleId: string, status: SaleStatus): Promise<boolean> {
-  // Actualizar en Supabase
-  try {
-    await supabase.from('sales').update({ status }).eq('id', saleId);
+    return { ok: Boolean(data) };
   } catch (err) {
     console.error('Error actualizando status en Supabase:', err);
+    return { ok: false, error: 'Error de red al actualizar estado.' };
   }
-
-  // Actualizar en caché local
-  const sales = getSales();
-  const index = sales.findIndex((s) => s.id === saleId);
-  if (index !== -1) {
-    sales[index].status = status;
-    saveSales(sales);
-  }
-  return true;
 }
 
 // ---------------------------------------------------------------------------
 // Estadísticas para Ranking / Leaderboard
 // ---------------------------------------------------------------------------
-export function computePromoStats(sales: Sale[]): PromoStats[] {
-  // Solo se computan ventas activas (no rechazadas) para metas, dinero y rifas vendidas
+export function computePromoStats(sales: Array<Sale | PublicSaleSummary>): PromoStats[] {
   const activeSales = sales.filter((s) => s.status !== 'rejected');
 
   return PROMO_CODES.map((promo) => {
@@ -408,12 +389,8 @@ export function computePromoStats(sales: Sale[]): PromoStats[] {
   });
 }
 
-export function getPromoStats(): PromoStats[] {
-  return computePromoStats(getSales());
-}
-
 // ---------------------------------------------------------------------------
-// Generación de Enlace WhatsApp
+// Búsqueda y Generación de Enlace WhatsApp
 // ---------------------------------------------------------------------------
 export function normalizeText(str: string): string {
   return str
@@ -429,7 +406,6 @@ export function matchesSaleSearch(sale: Sale, rawQuery: string): boolean {
 
   const hasDigits = /\d/.test(trimmed);
   if (hasDigits) {
-    // Para código UNI o celular, exigir coincidencia exacta completa
     const cleanTerm = trimmed.toUpperCase();
     const cleanDigits = trimmed.replace(/\D/g, '');
     const sellerCode = sale.sellerStudentCode.trim().toUpperCase();
@@ -444,7 +420,6 @@ export function matchesSaleSearch(sale: Sale, rawQuery: string): boolean {
     return matchSellerCode || matchBuyerPhone;
   }
 
-  // Para nombres (comprador o vendedor), permitir coincidencia parcial sin tildes
   const normQuery = normalizeText(trimmed);
   return (
     normalizeText(sale.buyerName).includes(normQuery) ||

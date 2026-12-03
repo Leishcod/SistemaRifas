@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import type { Sale, SaleStatus, SessionUser, Student } from '../types';
-import { getSales, fetchSalesFromSupabase, getStudents, fetchStudentsByPromoFromSupabase, matchesSaleSearch, normalizeText } from '../utils/storage';
+import {
+  getCachedAuthorizedSales,
+  fetchAuthorizedSalesAsync,
+  fetchStudentsByPromoFromSupabase,
+  matchesSaleSearch,
+  normalizeText,
+} from '../utils/storage';
 import { getAuthSession, clearAuthSession } from '../utils/auth';
 import { LoginForm } from './LoginForm';
 
@@ -19,38 +25,45 @@ export const DelegateDashboard: React.FC = () => {
     setAuthUser(session);
     setIsCheckingAuth(false);
 
-    loadSales();
-    setStudents(getStudents());
-    fetchSalesFromSupabase().then((data) => {
-      setSales(data);
-    });
-    if (session?.promoCode) {
-      fetchStudentsByPromoFromSupabase(session.promoCode).then((data) => {
-        setStudents(data);
-      });
+    if (session?.role === 'delegado' && session.sessionToken) {
+      setSales(getCachedAuthorizedSales());
     }
   }, []);
 
   useEffect(() => {
-    if (authUser?.promoCode) {
-      fetchStudentsByPromoFromSupabase(authUser.promoCode).then((data) => {
-        setStudents(data);
-      });
-    }
-  }, [authUser?.promoCode]);
+    if (!authUser || authUser.role !== 'delegado' || !authUser.sessionToken) return;
+
+    fetchStudentsByPromoFromSupabase(authUser.promoCode, authUser.sessionToken).then((res) => {
+      if (res.unauthorized) {
+        clearAuthSession();
+        setAuthUser(null);
+        setStudents([]);
+        setSales([]);
+        return;
+      }
+      setStudents(res.students);
+    });
+  }, [authUser?.promoCode, authUser?.role, authUser?.sessionToken]);
 
   // Sincronización en tiempo real cada 5s y al volver a la pestaña
   useEffect(() => {
-    if (!authUser || authUser.role !== 'delegado') return;
+    if (!authUser || authUser.role !== 'delegado' || !authUser.sessionToken) return;
 
-    const syncSales = () => {
-      fetchSalesFromSupabase().then((data) => {
-        setSales(data);
-        setSelectedVoucherSale((prev) =>
-          prev ? data.find((s) => s.id === prev.id) || prev : null
-        );
-      });
+    const syncSales = async () => {
+      const res = await fetchAuthorizedSalesAsync(authUser.sessionToken);
+      if (res.unauthorized) {
+        clearAuthSession();
+        setAuthUser(null);
+        setSales([]);
+        return;
+      }
+      setSales(res.sales);
+      setSelectedVoucherSale((prev) =>
+        prev ? res.sales.find((s) => s.id === prev.id) || prev : null
+      );
     };
+
+    syncSales();
 
     const interval = setInterval(syncSales, 5000);
     const handleVisibility = () => {
@@ -62,15 +75,13 @@ export const DelegateDashboard: React.FC = () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [authUser?.studentCode, authUser?.role]);
-
-  const loadSales = () => {
-    setSales(getSales());
-  };
+  }, [authUser?.studentCode, authUser?.role, authUser?.sessionToken]);
 
   const handleLogout = () => {
     clearAuthSession();
     setAuthUser(null);
+    setSales([]);
+    setStudents([]);
   };
 
   if (isCheckingAuth) {

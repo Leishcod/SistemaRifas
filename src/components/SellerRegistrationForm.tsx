@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import type { PromoCode, Sale, Student } from '../types';
+import type { PromoCode, PublicSaleSummary, Sale, Student } from '../types';
 import { PROMO_CODES, TICKET_PRICE, TARGET_PER_PROMO } from '../data/students';
-import { findStudentByCode, findStudentByCodeAsync, createSaleAsync, getSales, fetchStudentsFromSupabase, fetchSalesFromSupabase } from '../utils/storage';
+import { findStudentByCodeAsync, createSaleAsync, fetchPublicSalesSummaryAsync } from '../utils/storage';
 import { VirtualTicketCard } from './VirtualTicketCard';
 
 export const SellerRegistrationForm: React.FC = () => {
@@ -24,6 +24,7 @@ export const SellerRegistrationForm: React.FC = () => {
   // Success State
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
   const [sellerSalesCount, setSellerSalesCount] = useState<number>(0);
+  const [publicSales, setPublicSales] = useState<PublicSaleSummary[]>([]);
 
   // Initialize and check code on mount or when inputs change
   const [unidentifiedCode, setUnidentifiedCode] = useState<string | null>(null);
@@ -38,14 +39,13 @@ export const SellerRegistrationForm: React.FC = () => {
         setSelectedPromo(paramPromo);
       }
     }
-    fetchStudentsFromSupabase().then(() => {
-      if (studentCodeInput.trim() && initialPromo) {
-        handleVerifyStudent(studentCodeInput, initialPromo, false);
-      }
-    });
-    fetchSalesFromSupabase().then(() => {
+    if (studentCodeInput.trim() && initialPromo) {
+      handleVerifyStudent(studentCodeInput, initialPromo, false);
+    }
+    fetchPublicSalesSummaryAsync().then((summary) => {
+      setPublicSales(summary);
       if (studentCodeInput.trim()) {
-        updateSellerProgress(studentCodeInput);
+        updateSellerProgress(studentCodeInput, summary);
       }
     });
   }, []);
@@ -60,11 +60,8 @@ export const SellerRegistrationForm: React.FC = () => {
       return;
     }
 
-    // Buscar en cache y si no está, consultar directamente a Supabase
-    let student = findStudentByCode(cleanCode);
-    if (!student) {
-      student = await findStudentByCodeAsync(cleanCode);
-    }
+    // Buscar estudiante individualmente en Supabase (vía RPC segura)
+    const student = await findStudentByCodeAsync(cleanCode);
 
     if (!student) {
       setAuthenticatedSeller(null);
@@ -136,10 +133,9 @@ export const SellerRegistrationForm: React.FC = () => {
     updateSellerProgress(cleanCode);
   };
 
-  const updateSellerProgress = (code: string) => {
-    const sales = getSales();
+  const updateSellerProgress = (code: string, salesList: PublicSaleSummary[] = publicSales) => {
     // Solo contar ventas no rechazadas para el avance del vendedor
-    const mySales = sales.filter(
+    const mySales = salesList.filter(
       (s) => s.sellerStudentCode.toUpperCase() === code.toUpperCase() && s.status !== 'rejected'
     );
     const totalSold = mySales.reduce((acc, s) => acc + s.ticketsCount, 0);
@@ -263,9 +259,13 @@ export const SellerRegistrationForm: React.FC = () => {
       });
 
       setCompletedSale(newSale);
-      updateSellerProgress(authenticatedSeller.studentCode);
+      fetchPublicSalesSummaryAsync().then((summary) => {
+        setPublicSales(summary);
+        updateSellerProgress(authenticatedSeller.studentCode, summary);
+      });
     } catch (err) {
-      alert('Hubo un error al procesar el registro. Inténtalo nuevamente.');
+      const errorMsg = err instanceof Error ? err.message : 'Hubo un error al procesar el registro. Inténtalo nuevamente.';
+      alert(errorMsg);
       console.error(err);
     } finally {
       setIsSubmitting(false);

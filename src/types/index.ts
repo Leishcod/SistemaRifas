@@ -27,6 +27,18 @@ export interface SessionUser {
   fullName: string;
   promoCode: PromoCode;
   role: UserRole;
+  sessionToken: string;
+}
+
+export interface PublicSaleSummary {
+  sellerStudentCode: string;
+  sellerName: string;
+  promoCode: PromoCode;
+  ticketsCount: number;
+  ticketNumbers: number[];
+  totalAmount: number;
+  status: SaleStatus;
+  createdAt: string;
 }
 
 export type SaleStatus = 'pending' | 'verified' | 'rejected';

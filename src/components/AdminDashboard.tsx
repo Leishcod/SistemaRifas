@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import type { PromoCode, Sale, SaleStatus, SessionUser } from '../types';
 import { PROMO_CODES } from '../data/students';
-import { getSales, updateSaleStatusAsync, fetchSalesFromSupabase, generateWhatsAppLink, matchesSaleSearch } from '../utils/storage';
+import {
+  getCachedAuthorizedSales,
+  updateSaleStatusAsync,
+  fetchAuthorizedSalesAsync,
+  generateWhatsAppLink,
+  matchesSaleSearch,
+} from '../utils/storage';
 import { getAuthSession, clearAuthSession } from '../utils/auth';
 import { LoginForm } from './LoginForm';
 
@@ -19,24 +25,30 @@ export const AdminDashboard: React.FC = () => {
     setAuthUser(session);
     setIsCheckingAuth(false);
 
-    loadSales();
-    fetchSalesFromSupabase().then((data) => {
-      setSales(data);
-    });
+    if (session?.role === 'ceiis' && session.sessionToken) {
+      setSales(getCachedAuthorizedSales());
+    }
   }, []);
 
   // Sincronización en tiempo real cada 5s y al volver a la pestaña (para múltiples dispositivos)
   useEffect(() => {
-    if (!authUser || authUser.role !== 'ceiis') return;
+    if (!authUser || authUser.role !== 'ceiis' || !authUser.sessionToken) return;
 
-    const syncSales = () => {
-      fetchSalesFromSupabase().then((data) => {
-        setSales(data);
-        setSelectedVoucherSale((prev) =>
-          prev ? data.find((s) => s.id === prev.id) || prev : null
-        );
-      });
+    const syncSales = async () => {
+      const res = await fetchAuthorizedSalesAsync(authUser.sessionToken);
+      if (res.unauthorized) {
+        clearAuthSession();
+        setAuthUser(null);
+        setSales([]);
+        return;
+      }
+      setSales(res.sales);
+      setSelectedVoucherSale((prev) =>
+        prev ? res.sales.find((s) => s.id === prev.id) || prev : null
+      );
     };
+
+    syncSales();
 
     const interval = setInterval(syncSales, 5000);
     const handleVisibility = () => {
@@ -48,20 +60,32 @@ export const AdminDashboard: React.FC = () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [authUser?.studentCode, authUser?.role]);
-
-  const loadSales = () => {
-    setSales(getSales());
-  };
+  }, [authUser?.studentCode, authUser?.role, authUser?.sessionToken]);
 
   const handleLogout = () => {
     clearAuthSession();
     setAuthUser(null);
+    setSales([]);
   };
 
   const handleStatusChange = async (saleId: string, newStatus: SaleStatus) => {
-    await updateSaleStatusAsync(saleId, newStatus);
-    loadSales();
+    if (!authUser?.sessionToken) {
+      handleLogout();
+      return;
+    }
+
+    const res = await updateSaleStatusAsync(saleId, newStatus, authUser.sessionToken);
+    if (res.unauthorized) {
+      alert('Tu sesión expiró o fue revocada. Inicia sesión nuevamente.');
+      handleLogout();
+      return;
+    }
+    if (!res.ok) {
+      alert(res.error || 'No se pudo actualizar el estado de la venta.');
+      return;
+    }
+
+    setSales(getCachedAuthorizedSales());
     if (selectedVoucherSale && selectedVoucherSale.id === saleId) {
       setSelectedVoucherSale({ ...selectedVoucherSale, status: newStatus });
     }

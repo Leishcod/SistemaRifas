@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import type { PromoStats, Sale } from '../types';
-import { getPromoStats, computePromoStats, fetchSalesFromSupabase, getSales } from '../utils/storage';
+import type { PromoStats, PublicSaleSummary } from '../types';
+import { computePromoStats, fetchPublicSalesSummaryAsync } from '../utils/storage';
 import { TARGET_PER_PROMO, TOTAL_EXPECTED_TICKETS } from '../data/students';
 
 // Importación automática de imágenes .webp dentro de src/assets/Codigos/
@@ -38,7 +38,7 @@ export const Leaderboard: React.FC = () => {
   const [selectedPromoFilter, setSelectedPromoFilter] = useState<string>('all');
   const [topSeller, setTopSeller] = useState<TopSellerInfo | null>(null);
 
-  const calculateTopSeller = (sales: Sale[]) => {
+  const calculateTopSeller = (sales: PublicSaleSummary[]) => {
     // Filtrar solo ventas no rechazadas
     const activeSales = sales.filter((s) => s.status !== 'rejected');
     const sellerMap = new Map<string, TopSellerInfo>();
@@ -83,34 +83,22 @@ export const Leaderboard: React.FC = () => {
   };
 
   useEffect(() => {
-    loadStats();
-    // Cargar ventas de Supabase
-    fetchSalesFromSupabase().then((sales) => {
-      const liveStats = computePromoStats(sales);
-      liveStats.sort((a, b) => b.soldTickets - a.soldTickets);
-      setStats(liveStats);
-      calculateTopSeller(sales);
-    });
-
-    // Refresh continuo cada 5s para sincronizar en tiempo real
-    const interval = setInterval(() => {
-      fetchSalesFromSupabase().then((sales) => {
+    const syncLeaderboard = () => {
+      fetchPublicSalesSummaryAsync().then((sales) => {
         const liveStats = computePromoStats(sales);
         liveStats.sort((a, b) => b.soldTickets - a.soldTickets);
         setStats(liveStats);
         calculateTopSeller(sales);
       });
-    }, 5000);
+    };
+
+    setStats(computePromoStats([]));
+    syncLeaderboard();
+
+    // Refresh continuo cada 5s para sincronizar en tiempo real
+    const interval = setInterval(syncLeaderboard, 5000);
     return () => clearInterval(interval);
   }, []);
-
-  const loadStats = () => {
-    const data = getPromoStats();
-    // Sort descending by soldTickets
-    data.sort((a, b) => b.soldTickets - a.soldTickets);
-    setStats(data);
-    calculateTopSeller(getSales());
-  };
 
   const filteredStats = selectedPromoFilter === 'all'
     ? stats

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { Sale } from '../types';
-import { getSales, fetchSalesFromSupabase } from '../utils/storage';
+import { lookupPublicTicketAsync } from '../utils/storage';
 import { VirtualTicketCard } from './VirtualTicketCard';
 
 interface Props {
@@ -23,16 +23,7 @@ export const TicketViewer: React.FC<Props> = ({ initialSaleId }) => {
     }
 
     if (targetId) {
-      const q = targetId.toLowerCase();
-      const sales = getSales();
-      const found = sales.find((s) => s.id.toLowerCase() === q);
-      if (found) {
-        setSale(found);
-        setIsVerifiedAccess(true);
-        setHasSearched(true);
-      }
-      fetchSalesFromSupabase().then((latestSales) => {
-        const remoteFound = latestSales.find((s) => s.id.toLowerCase() === q);
+      lookupPublicTicketAsync('id', targetId).then((remoteFound) => {
         if (remoteFound) {
           setSale(remoteFound);
           setIsVerifiedAccess(true);
@@ -58,55 +49,23 @@ export const TicketViewer: React.FC<Props> = ({ initialSaleId }) => {
     const searchTicketNum = isPureNumber && cleanNum.length < 9 ? parseInt(cleanNum, 10) : null;
     const isPhoneNumber = isPureNumber && cleanNum.length >= 9;
 
-    const findMatch = (salesList: Sale[]): { found?: Sale; verified: boolean } => {
-      // 1. Por teléfono completo (9 dígitos o +51 + 9 dígitos) -> Acceso verificado
-      if (isPhoneNumber) {
-        const normalizedClean =
-          cleanNum.startsWith('51') && cleanNum.length === 11 ? cleanNum.slice(2) : cleanNum;
-        const activePhoneMatch = salesList.find((s) => {
-          if (s.status === 'rejected') return false;
-          const sPhone = s.buyerPhone.replace(/\D/g, '');
-          return sPhone === cleanNum || sPhone === normalizedClean;
-        });
-        if (activePhoneMatch) return { found: activePhoneMatch, verified: true };
-
-        const anyPhoneMatch = salesList.find((s) => {
-          const sPhone = s.buyerPhone.replace(/\D/g, '');
-          return sPhone === cleanNum || sPhone === normalizedClean;
-        });
-        if (anyPhoneMatch) return { found: anyPhoneMatch, verified: true };
+    if (isPhoneNumber) {
+      const found = await lookupPublicTicketAsync('phone', cleanNum);
+      if (found) {
+        setSale(found);
+        setIsVerifiedAccess(true);
       }
-
-      // 2. Por número de boleto específico -> Vista pública protegida (priorizar ventas activas)
-      if (searchTicketNum !== null && !isPhoneNumber) {
-        const activeTicketMatch = salesList.find(
-          (s) => s.status !== 'rejected' && s.ticketNumbers.includes(searchTicketNum)
-        );
-        if (activeTicketMatch) return { found: activeTicketMatch, verified: false };
-
-        const rejectedTicketMatch = salesList.find((s) =>
-          s.ticketNumbers.includes(searchTicketNum)
-        );
-        if (rejectedTicketMatch) return { found: rejectedTicketMatch, verified: false };
-      }
-
-      return { found: undefined, verified: false };
-    };
-
-    let sales = getSales();
-    let result = findMatch(sales);
-
-    if (!result.found) {
-      const remoteSales = await fetchSalesFromSupabase();
-      result = findMatch(remoteSales);
+      return;
     }
 
-    if (result.found) {
-      setSale(result.found);
-      setIsVerifiedAccess(result.verified);
-    } else if (searchTicketNum !== null && !isPhoneNumber) {
-      // Búsqueda de número de rifa no encontrada
-      setUnassignedTicketNumber(searchTicketNum);
+    if (searchTicketNum !== null) {
+      const found = await lookupPublicTicketAsync('ticket', String(searchTicketNum));
+      if (found) {
+        setSale(found);
+        setIsVerifiedAccess(false);
+      } else {
+        setUnassignedTicketNumber(searchTicketNum);
+      }
     }
   };
 
