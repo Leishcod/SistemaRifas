@@ -612,15 +612,13 @@ export const AdminDashboard: React.FC = () => {
                                 key={b.promoCode}
                                 className="px-1.5 py-0.5 rounded bg-blue-950/60 border border-blue-500/30 text-blue-300 text-[10px] font-semibold"
                               >
-                                {b.promoCode === 'CEIIS' ? 'CEIIS' : `Código ${b.promoCode}`}:{' '}
+                                {b.promoCode}:{' '}
                                 {b.count}
                               </span>
                             ))
                           ) : (
                             <span className="text-[10px] text-slate-400">
-                              {seller.basePromo === 'CEIIS'
-                                ? 'CEIIS'
-                                : `Código ${seller.basePromo}`}
+                              {seller.basePromo}
                             </span>
                           )}
                         </div>
@@ -736,17 +734,10 @@ export const AdminDashboard: React.FC = () => {
                       </p>
                     </td>
 
-                    {/* Promo Code: En móvil muestra solo el número para ahorrar espacio, en PC muestra Código [num] */}
+                    {/* Promo Code */}
                     <td className="py-3 px-3 sm:px-4">
                       <span className="px-2 py-0.5 sm:py-1 rounded-md bg-blue-950/60 border border-blue-500/40 text-blue-300 font-bold text-[11px] whitespace-nowrap inline-block text-center">
-                        {sale.promoCode === 'CEIIS' ? (
-                          'CEIIS'
-                        ) : (
-                          <>
-                            <span className="sm:hidden">{sale.promoCode}</span>
-                            <span className="hidden sm:inline">Código {sale.promoCode}</span>
-                          </>
-                        )}
+                        {sale.promoCode}
                       </span>
                     </td>
 
@@ -824,10 +815,7 @@ export const AdminDashboard: React.FC = () => {
                   Inspección de Comprobante de Pago
                 </h3>
                 <p className="text-[11px] sm:text-xs text-slate-400">
-                  ID: {selectedVoucherSale.id} •{' '}
-                  {selectedVoucherSale.promoCode === 'CEIIS'
-                    ? 'CEIIS'
-                    : `Código ${selectedVoucherSale.promoCode}`}
+                  ID: {selectedVoucherSale.id} • {selectedVoucherSale.promoCode}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -894,11 +882,7 @@ export const AdminDashboard: React.FC = () => {
                     {selectedVoucherSale.sellerName}
                   </p>
                   <p className="font-mono text-slate-300 text-xs sm:text-sm">
-                    Cód: {selectedVoucherSale.sellerStudentCode} (
-                    {selectedVoucherSale.promoCode === 'CEIIS'
-                      ? 'CEIIS'
-                      : `Código ${selectedVoucherSale.promoCode}`}
-                    )
+                    Cód: {selectedVoucherSale.sellerStudentCode} ({selectedVoucherSale.promoCode})
                   </p>
                 </div>
 

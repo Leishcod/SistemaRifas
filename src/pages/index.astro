@@ -592,15 +592,15 @@ const PREMIO_MEJOR_VENDEDOR = {
         </h2>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4">
-        {PROMO_CODES.filter((promo) => promo !== "CEIIS").map((promo) => {
+      <div class="flex flex-wrap justify-center gap-3.5 sm:gap-4">
+        {PROMO_CODES.map((promo) => {
           const imgUrl = getCodigoImageUrl(promo);
-          const title = `CÓDIGO ${promo}`;
+          const title = promo === "CEIIS" ? "CEIIS" : `CÓDIGO ${promo}`;
 
           return (
             <a
               href={`/vender?codigo=${promo}`}
-              class="tech-card group p-4 sm:p-5 text-center flex flex-col items-center justify-between gap-3.5 transition-all duration-300 hover:border-cyan-400/50 hover:shadow-[0_0_20px_rgba(0,240,255,0.2)]"
+              class="tech-card group w-[calc((100%-0.875rem)/2)] sm:w-[calc((100%-2rem)/3)] md:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-5rem)/6)] p-4 sm:p-5 text-center flex flex-col items-center justify-between gap-3.5 transition-all duration-300 hover:border-cyan-400/50 hover:shadow-[0_0_20px_rgba(0,240,255,0.2)]"
             >
               <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#030617] border border-cyan-500/30 p-2 flex items-center justify-center shrink-0 shadow-lg group-hover:scale-105 group-hover:border-cyan-400 transition-all overflow-hidden">
                 {imgUrl ? (
