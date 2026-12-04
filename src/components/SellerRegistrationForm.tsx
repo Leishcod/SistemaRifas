@@ -208,14 +208,30 @@ export const SellerRegistrationForm: React.FC = () => {
       return;
     }
 
-    if (!buyerName.trim()) {
-      alert('Por favor ingresa los Nombres y Apellidos del comprador.');
+    const cleanBuyer = buyerName.trim();
+    if (
+      cleanBuyer.length < 4 ||
+      cleanBuyer.split(/\s+/).length < 2 ||
+      !/^[A-ZÁÉÍÓÚÜÑa-záéíóúüñ\s.'-]+$/.test(cleanBuyer)
+    ) {
+      alert('Ingresa Nombres y Apellidos válidos del comprador (solo letras y espacios, sin símbolos).');
       return;
     }
 
     const cleanPhone = buyerPhone.trim().replace(/\D/g, '');
-    if (cleanPhone.length !== 9 || !cleanPhone.startsWith('9')) {
-      alert('Por favor ingresa un número de celular válido de 9 dígitos que empiece con 9.');
+    const blockedPhones = new Set(['912345678', '987654321', '909512345', '912356259']);
+    if (
+      cleanPhone.length !== 9 ||
+      !cleanPhone.startsWith('9') ||
+      /^9(\d)\1{7}$/.test(cleanPhone) ||
+      blockedPhones.has(cleanPhone)
+    ) {
+      alert('Por favor ingresa un número de celular real de 9 dígitos que empiece con 9.');
+      return;
+    }
+
+    if (/[<>]|onerror\s*=|onload\s*=|<script|javascript:/i.test(notes)) {
+      alert('La nota contiene caracteres o texto no permitido.');
       return;
     }
 

@@ -402,7 +402,19 @@ export async function createSaleAsync(data: {
       throw new Error('Solo puedes asignar entre 1 y 30 boletos por registro.');
     }
     if (msg.includes('TELEFONO_INVALIDO')) {
-      throw new Error('El celular del comprador debe tener 9 dígitos y empezar con 9.');
+      throw new Error('El celular del comprador debe ser un número real de 9 dígitos que empiece con 9.');
+    }
+    if (msg.includes('COMPRADOR_INVALIDO')) {
+      throw new Error('Ingresa Nombres y Apellidos válidos del comprador (sin símbolos especiales).');
+    }
+    if (msg.includes('CONTENIDO_INVALIDO')) {
+      throw new Error('La nota contiene caracteres no permitidos.');
+    }
+    if (msg.includes('DEMASIADO_RAPIDO')) {
+      throw new Error('Espera unos segundos antes de registrar otra venta con el mismo código.');
+    }
+    if (msg.includes('LIMITE_PENDIENTES')) {
+      throw new Error('Este código alcanzó el límite temporal de ventas pendientes por verificar.');
     }
     throw new Error('No se pudo registrar la venta en el servidor. Inténtalo nuevamente.');
   }
