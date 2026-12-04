@@ -448,7 +448,7 @@ export const SellerRegistrationForm: React.FC = () => {
           <div className="p-3.5 sm:p-4 rounded-xl bg-[#030617]/80 border border-cyan-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <span className="text-[11px] uppercase tracking-wider text-slate-400 block font-semibold">
-                Número de celular (Plin • MARIA JORGE)
+                PLINEAR A ESTE NÚMERO ( MARIA JORGE)
               </span>
               <span className="font-mono font-black text-1xl sm:text-2xl text-cyan-300 tracking-wider">
                 938284180
