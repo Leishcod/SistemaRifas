@@ -419,11 +419,11 @@ export const DelegateDashboard: React.FC = () => {
                       {/* Números Vendidos */}
                       <td className="py-3 px-4">
                         {seller.ticketNumbers.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 max-w-[260px]">
+                          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1 w-max">
                             {seller.ticketNumbers.map((num) => (
                               <span
                                 key={num}
-                                className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px]"
+                                className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px] text-center whitespace-nowrap"
                               >
                                 N°{num}
                               </span>
@@ -487,17 +487,17 @@ export const DelegateDashboard: React.FC = () => {
 
                       {/* Ticket numbers */}
                       <td className="py-3 px-4">
-                        <div className="flex flex-wrap gap-1 max-w-[140px]">
+                        <div className="grid grid-cols-2 gap-1 w-max">
                           {sale.ticketNumbers.map((num) => (
                             <span
                               key={num}
-                              className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px]"
+                              className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px] text-center whitespace-nowrap"
                             >
                               N°{num}
                             </span>
                           ))}
                         </div>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">
+                        <span className="text-[10px] text-slate-400 block mt-0.5 whitespace-nowrap">
                           {sale.ticketsCount} boleto(s)
                         </span>
                       </td>

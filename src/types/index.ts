@@ -34,6 +34,7 @@ export interface TopSellerInfo {
   sellerStudentCode: string;
   sellerName: string;
   promoCode: string;
+  promoCodes?: string[];
   totalTickets: number;
   ticketNumbers: number[];
 }

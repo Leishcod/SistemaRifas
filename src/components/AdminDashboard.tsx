@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import type { PromoCode, Sale, SaleStatus, SessionUser } from '../types';
+import type { PromoCode, Sale, SaleStatus, SessionUser, Student } from '../types';
 import { PROMO_CODES } from '../data/students';
 import {
   getCachedAuthorizedSales,
   updateSaleStatusAsync,
   fetchAuthorizedSalesAsync,
+  fetchAdminStudentsAsync,
   generateWhatsAppLink,
   matchesSaleSearch,
+  normalizeText,
 } from '../utils/storage';
 import { getAuthSession, clearAuthSession } from '../utils/auth';
 import { LoginForm } from './LoginForm';
@@ -15,8 +17,10 @@ export const AdminDashboard: React.FC = () => {
   const [authUser, setAuthUser] = useState<SessionUser | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [selectedPromo, setSelectedPromo] = useState<PromoCode | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | SaleStatus>('all');
+  const [showSellersView, setShowSellersView] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedVoucherSale, setSelectedVoucherSale] = useState<Sale | null>(null);
 
@@ -29,6 +33,22 @@ export const AdminDashboard: React.FC = () => {
       setSales(getCachedAuthorizedSales());
     }
   }, []);
+
+  // Cargar padrón completo de estudiantes para la vista Ver Vendedores (solo rol CEIIS)
+  useEffect(() => {
+    if (!authUser || authUser.role !== 'ceiis' || !authUser.sessionToken) return;
+
+    fetchAdminStudentsAsync(authUser.sessionToken).then((res) => {
+      if (res.unauthorized) {
+        clearAuthSession();
+        setAuthUser(null);
+        setStudents([]);
+        setSales([]);
+        return;
+      }
+      setStudents(res.students);
+    });
+  }, [authUser?.studentCode, authUser?.role, authUser?.sessionToken]);
 
   // Sincronización en tiempo real cada 5s y al volver a la pestaña (para múltiples dispositivos)
   useEffect(() => {
@@ -66,6 +86,7 @@ export const AdminDashboard: React.FC = () => {
     clearAuthSession();
     setAuthUser(null);
     setSales([]);
+    setStudents([]);
   };
 
   const handleStatusChange = async (saleId: string, newStatus: SaleStatus) => {
@@ -194,6 +215,124 @@ export const AdminDashboard: React.FC = () => {
   const totalAmount = activeFilteredSales.reduce((acc, s) => acc + s.totalAmount, 0);
   const pendingCount = filteredSales.filter((s) => s.status === 'pending').length;
   const verifiedCount = filteredSales.filter((s) => s.status === 'verified').length;
+
+  // Consolidado de vendedores para la vista "Ver Vendedores"
+  const activeAllSales = sales.filter((s) => s.status !== 'rejected');
+  const relevantSellerSales =
+    selectedPromo === 'all'
+      ? activeAllSales
+      : activeAllSales.filter((s) => s.promoCode === selectedPromo);
+
+  const studentsByCode = new Map<string, Student>();
+  students.forEach((st) => {
+    studentsByCode.set(st.studentCode.toUpperCase(), st);
+  });
+
+  type SellerSummaryRow = {
+    studentCode: string;
+    fullName: string;
+    basePromo: PromoCode;
+    ticketsCount: number;
+    ticketNumbers: number[];
+    breakdownMap: Map<PromoCode, number>;
+  };
+
+  const salesBySeller = new Map<string, SellerSummaryRow>();
+  relevantSellerSales.forEach((sale) => {
+    const codeKey = sale.sellerStudentCode.toUpperCase();
+    const knownStudent = studentsByCode.get(codeKey);
+    const current = salesBySeller.get(codeKey) || {
+      studentCode: knownStudent?.studentCode || sale.sellerStudentCode,
+      fullName: knownStudent?.fullName || sale.sellerName,
+      basePromo: knownStudent?.promoCode || sale.promoCode,
+      ticketsCount: 0,
+      ticketNumbers: [],
+      breakdownMap: new Map<PromoCode, number>(),
+    };
+    current.ticketsCount += sale.ticketsCount;
+    current.ticketNumbers.push(...sale.ticketNumbers);
+    current.breakdownMap.set(
+      sale.promoCode,
+      (current.breakdownMap.get(sale.promoCode) || 0) + sale.ticketsCount
+    );
+    salesBySeller.set(codeKey, current);
+  });
+
+  const sellersMap = new Map<string, SellerSummaryRow>();
+  const trimmedSellerQuery = searchTerm.trim();
+
+  if (selectedPromo === 'all') {
+    if (!trimmedSellerQuery) {
+      // Todos los Códigos sin búsqueda: solo vendedores que ya vendieron al menos 1 rifa
+      salesBySeller.forEach((row, key) => sellersMap.set(key, row));
+    } else {
+      // Todos los Códigos con búsqueda: todo el padrón completo + ventas acumuladas
+      students.forEach((st) => {
+        const key = st.studentCode.toUpperCase();
+        const existingSales = salesBySeller.get(key);
+        sellersMap.set(
+          key,
+          existingSales || {
+            studentCode: st.studentCode,
+            fullName: st.fullName,
+            basePromo: st.promoCode,
+            ticketsCount: 0,
+            ticketNumbers: [],
+            breakdownMap: new Map<PromoCode, number>(),
+          }
+        );
+      });
+      salesBySeller.forEach((row, key) => {
+        if (!sellersMap.has(key)) sellersMap.set(key, row);
+      });
+    }
+  } else {
+    // Código específico (ej. 23-2, 24-2, CEIIS): lista completa de sus integrantes + solo ventas de ese código
+    students
+      .filter((st) =>
+        selectedPromo === 'CEIIS'
+          ? st.role === 'ceiis' || st.promoCode === 'CEIIS'
+          : st.promoCode === selectedPromo
+      )
+      .forEach((st) => {
+        const key = st.studentCode.toUpperCase();
+        const existingSales = salesBySeller.get(key);
+        sellersMap.set(
+          key,
+          existingSales || {
+            studentCode: st.studentCode,
+            fullName: st.fullName,
+            basePromo: st.promoCode,
+            ticketsCount: 0,
+            ticketNumbers: [],
+            breakdownMap: new Map<PromoCode, number>(),
+          }
+        );
+      });
+
+    salesBySeller.forEach((row, key) => {
+      if (!sellersMap.has(key)) sellersMap.set(key, row);
+    });
+  }
+
+  const filteredSellers = Array.from(sellersMap.values())
+    .map((seller) => ({
+      ...seller,
+      ticketNumbers: [...seller.ticketNumbers].sort((a, b) => a - b),
+      breakdown: Array.from(seller.breakdownMap.entries()).map(([promoCode, count]) => ({
+        promoCode,
+        count,
+      })),
+    }))
+    .filter((seller) => {
+      if (!trimmedSellerQuery) return true;
+      // Código UNI (con dígitos): coincidencia exacta; Nombre (sin dígitos): coincidencia parcial
+      if (/\d/.test(trimmedSellerQuery)) {
+        return seller.studentCode.trim().toUpperCase() === trimmedSellerQuery.toUpperCase();
+      }
+      return normalizeText(seller.fullName).includes(normalizeText(trimmedSellerQuery));
+    })
+    .sort((a, b) => b.ticketsCount - a.ticketsCount || a.fullName.localeCompare(b.fullName));
 
   const exportToCSV = () => {
     if (filteredSales.length === 0) {
@@ -347,17 +486,33 @@ export const AdminDashboard: React.FC = () => {
             ))}
           </select>
 
-          {/* Status Filter */}
+          {/* Status Filter: bloqueado cuando está activa la vista de vendedores */}
           <select
             value={statusFilter}
+            disabled={showSellersView}
             onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="w-full md:w-auto bg-[#030617] border border-cyan-500/30 rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+            className={`w-full md:w-auto bg-[#030617] border border-cyan-500/30 rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 transition-opacity ${
+              showSellersView ? 'opacity-40 cursor-not-allowed' : ''
+            }`}
           >
             <option value="all">Todos los Estados</option>
             <option value="pending">Pendientes</option>
             <option value="verified">Aprobados</option>
             <option value="rejected">Rechazados</option>
           </select>
+
+          {/* Botón para alternar a la vista de Vendedores */}
+          <button
+            type="button"
+            onClick={() => setShowSellersView((prev) => !prev)}
+            className={`col-span-2 md:col-span-1 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap ${
+              showSellersView
+                ? 'bg-cyan-500 text-[#000c18] border-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.3)]'
+                : 'bg-cyan-950/60 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300'
+            }`}
+          >
+            {showSellersView ? 'Ver Ventas' : 'Ver Vendedores'}
+          </button>
         </div>
 
         {/* Search & Export Buttons */}
@@ -366,7 +521,9 @@ export const AdminDashboard: React.FC = () => {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Nombre, Código UNI o Celular..."
+            placeholder={
+              showSellersView ? 'Nombre o Código UNI...' : 'Nombre, Código UNI o Celular...'
+            }
             className="w-full md:w-64 bg-[#030617] border border-cyan-500/30 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 placeholder:text-slate-600"
           />
 
@@ -379,8 +536,97 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Sales Table with Verification Actions */}
-      <div className="glass-panel rounded-2xl border border-cyan-500/20 overflow-hidden">
+      {showSellersView ? (
+        /* Sellers Table: Consolidado de vendedores según filtro de código y búsqueda */
+        <div className="glass-panel rounded-2xl border border-cyan-500/20 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-[#030617] text-slate-400 text-[11px] uppercase font-bold tracking-wider border-b border-cyan-500/20">
+                <tr>
+                  <th className="py-3 px-4">Código</th>
+                  <th className="py-3 px-4">Vendedor</th>
+                  <th className="py-3 px-4">Cant. Rifas Vendidas</th>
+                  <th className="py-3 px-4">Números Vendidos</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 font-normal">
+                {filteredSellers.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-12 text-center text-slate-500 text-xs">
+                      No se encontraron vendedores con los filtros seleccionados.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredSellers.map((seller) => (
+                    <tr key={seller.studentCode} className="hover:bg-white/[0.02] transition-colors">
+                      {/* Código UNI */}
+                      <td className="py-3 px-3 sm:px-4">
+                        <span className="px-2 py-0.5 sm:py-1 rounded-md bg-blue-950/60 border border-blue-500/40 text-blue-300 font-mono font-bold text-[11px] whitespace-nowrap inline-block text-center">
+                          {seller.studentCode}
+                        </span>
+                      </td>
+
+                      {/* Vendedor y desglose por código bajo el cual vendió */}
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-cyan-200">{seller.fullName}</p>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {seller.breakdown.length > 0 ? (
+                            seller.breakdown.map((b) => (
+                              <span
+                                key={b.promoCode}
+                                className="px-1.5 py-0.5 rounded bg-blue-950/60 border border-blue-500/30 text-blue-300 text-[10px] font-semibold"
+                              >
+                                {b.promoCode === 'CEIIS' ? 'CEIIS' : `Código ${b.promoCode}`}:{' '}
+                                {b.count}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-[10px] text-slate-400">
+                              {seller.basePromo === 'CEIIS'
+                                ? 'CEIIS'
+                                : `Código ${seller.basePromo}`}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Cant. Rifas Vendidas */}
+                      <td className="py-3 px-4">
+                        <span className="font-heading font-bold text-white text-xs sm:text-sm">
+                          {seller.ticketsCount}
+                        </span>{' '}
+                        <span className="text-[11px] text-slate-400">
+                          {seller.ticketsCount === 1 ? 'rifa' : 'rifas'}
+                        </span>
+                      </td>
+
+                      {/* Números Vendidos */}
+                      <td className="py-3 px-4">
+                        {seller.ticketNumbers.length > 0 ? (
+                          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1 w-max">
+                            {seller.ticketNumbers.map((num) => (
+                              <span
+                                key={num}
+                                className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px] text-center whitespace-nowrap"
+                              >
+                                N°{num}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-slate-500 font-mono text-[11px]">Sin ventas</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* Sales Table with Verification Actions */
+        <div className="glass-panel rounded-2xl border border-cyan-500/20 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
             <thead className="bg-[#030617] text-slate-400 text-[11px] uppercase font-bold tracking-wider border-b border-cyan-500/20">
@@ -425,17 +671,17 @@ export const AdminDashboard: React.FC = () => {
 
                     {/* Ticket numbers */}
                     <td className="py-3 px-4">
-                      <div className="flex flex-wrap gap-1 max-w-[140px]">
+                      <div className="grid grid-cols-2 gap-1 w-max">
                         {sale.ticketNumbers.map((num) => (
                           <span
                             key={num}
-                            className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px]"
+                            className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px] text-center whitespace-nowrap"
                           >
                             N°{num}
                           </span>
                         ))}
                       </div>
-                      <span className="text-[10px] text-slate-400 block mt-0.5">
+                      <span className="text-[10px] text-slate-400 block mt-0.5 whitespace-nowrap">
                         {sale.ticketsCount} boleto(s)
                       </span>
                     </td>
@@ -525,7 +771,8 @@ export const AdminDashboard: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </div>
+        </div>
+      )}
 
       {/* Voucher Inspection Modal with Approval Actions for CEIIS */}
       {selectedVoucherSale && (

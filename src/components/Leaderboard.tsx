@@ -77,7 +77,12 @@ export const Leaderboard: React.FC = () => {
                   <p className="text-xs sm:text-sm text-slate-300 font-mono mt-0.5">
                     Cód. {topSeller.sellerStudentCode} |{' '}
                     <span className="text-cyan-300 font-bold">
-                      {topSeller.promoCode === 'CEIIS' ? 'CEIIS' : `Código ${topSeller.promoCode}`}
+                      {(topSeller.promoCodes && topSeller.promoCodes.length > 0
+                        ? topSeller.promoCodes
+                        : [topSeller.promoCode]
+                      )
+                        .map((code) => (code === 'CEIIS' ? 'CEIIS' : `Código ${code}`))
+                        .join(' • ')}
                     </span>
                   </p>
                 </div>

@@ -165,6 +165,52 @@ export async function fetchStudentsByPromoFromSupabase(
   }
 }
 
+export async function fetchAdminStudentsAsync(
+  sessionToken: string
+): Promise<{ students: Student[]; unauthorized: boolean }> {
+  if (!sessionToken) {
+    return { students: [], unauthorized: true };
+  }
+
+  try {
+    const pageSize = 1000;
+    let from = 0;
+    const allRows: any[] = [];
+
+    while (true) {
+      const { data, error } = await supabase
+        .rpc('get_admin_students', {
+          p_session_token: sessionToken,
+        })
+        .range(from, from + pageSize - 1);
+
+      if (error) {
+        if (error.message?.includes('UNAUTHORIZED')) {
+          return { students: [], unauthorized: true };
+        }
+        console.warn('Error cargando padrón completo para admin:', error);
+        return { students: [], unauthorized: false };
+      }
+
+      if (!data || data.length === 0) break;
+      allRows.push(...data);
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+
+    const list: Student[] = allRows.map((d: any) => ({
+      studentCode: d.student_code,
+      fullName: d.full_name,
+      promoCode: d.promo_code as PromoCode,
+      role: d.role ? (d.role.toLowerCase() as any) : 'ninguno',
+    }));
+    return { students: list, unauthorized: false };
+  } catch (err) {
+    console.warn('Error de red cargando padrón completo:', err);
+    return { students: [], unauthorized: false };
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Ranking y Progreso Público (calculado en servidor, sin exponer lista de ventas)
 // ---------------------------------------------------------------------------
@@ -214,6 +260,7 @@ export async function fetchLeaderboardDataAsync(): Promise<{
           sellerStudentCode: rawTop.seller_student_code || '',
           sellerName: rawTop.seller_name || '',
           promoCode: rawTop.promo_code || '',
+          promoCodes: Array.isArray(rawTop.promo_codes) ? rawTop.promo_codes : undefined,
           totalTickets: Number(rawTop.total_tickets) || 0,
           ticketNumbers: Array.isArray(rawTop.ticket_numbers) ? rawTop.ticket_numbers : [],
         }

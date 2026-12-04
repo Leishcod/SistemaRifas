@@ -20,6 +20,7 @@ export const SellerRegistrationForm: React.FC = () => {
   const [voucherFileName, setVoucherFileName] = useState<string>('');
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [copiedPlin, setCopiedPlin] = useState(false);
 
   // Success State
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
@@ -441,6 +442,43 @@ export const SellerRegistrationForm: React.FC = () => {
               <h2 className="font-heading font-bold text-base sm:text-lg text-white">Datos de la Venta</h2>
               <p className="text-xs text-slate-400">Ingresa la información del comprador y adjunta el comprobante de pago</p>
             </div>
+          </div>
+
+          {/* Número Plin oficial para copiar rápido */}
+          <div className="p-3.5 sm:p-4 rounded-xl bg-[#030617]/80 border border-cyan-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] uppercase tracking-wider text-slate-400 block font-semibold">
+                Número de celular (Plin • MARIA JORGE)
+              </span>
+              <span className="font-mono font-black text-1xl sm:text-2xl text-cyan-300 tracking-wider">
+                938284180
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText('938284180');
+                setCopiedPlin(true);
+                setTimeout(() => setCopiedPlin(false), 2000);
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer shrink-0"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                />
+              </svg>
+              <span>{copiedPlin ? '¡Copiado!' : 'Copiar Número'}</span>
+            </button>
           </div>
 
           {/* Buyer Details */}
