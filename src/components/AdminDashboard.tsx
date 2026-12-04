@@ -843,7 +843,7 @@ export const AdminDashboard: React.FC = () => {
                       ←
                     </button>
                     <span className="hidden sm:inline text-[11px] font-mono text-slate-400 px-1">
-                      {currentVoucherIndex + 1} / {filteredSales.length}
+                      {filteredSales.length - currentVoucherIndex} / {filteredSales.length}
                     </span>
                     <button
                       type="button"
