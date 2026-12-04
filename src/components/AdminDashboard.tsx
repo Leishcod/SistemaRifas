@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { PromoCode, Sale, SaleStatus, SessionUser, Student } from '../types';
 import { PROMO_CODES } from '../data/students';
 import {
@@ -23,6 +23,31 @@ export const AdminDashboard: React.FC = () => {
   const [showSellersView, setShowSellersView] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedVoucherSale, setSelectedVoucherSale] = useState<Sale | null>(null);
+  const navigateVoucherSaleRef = useRef<(direction: 'prev' | 'next') => void>(() => {});
+
+  // Navegación con teclado dentro del modal de inspección (PC):
+  // Derecha -> registro anterior | Izquierda -> registro posterior
+  useEffect(() => {
+    if (!selectedVoucherSale) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        navigateVoucherSaleRef.current('next');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        navigateVoucherSaleRef.current('prev');
+      } else if (e.key === 'Escape') {
+        setSelectedVoucherSale(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [Boolean(selectedVoucherSale)]);
 
   useEffect(() => {
     const session = getAuthSession();
@@ -208,6 +233,21 @@ export const AdminDashboard: React.FC = () => {
 
     return true;
   });
+
+  const currentVoucherIndex = selectedVoucherSale
+    ? filteredSales.findIndex((s) => s.id === selectedVoucherSale.id)
+    : -1;
+  const canGoPosterior = currentVoucherIndex > 0;
+  const canGoAnterior =
+    currentVoucherIndex !== -1 && currentVoucherIndex < filteredSales.length - 1;
+
+  navigateVoucherSaleRef.current = (direction: 'prev' | 'next') => {
+    if (currentVoucherIndex === -1) return;
+    const nextIndex = direction === 'prev' ? currentVoucherIndex - 1 : currentVoucherIndex + 1;
+    if (nextIndex >= 0 && nextIndex < filteredSales.length) {
+      setSelectedVoucherSale(filteredSales[nextIndex]);
+    }
+  };
 
   // Calculate Metrics (solo ventas no rechazadas aportan dinero y boletos vendidos)
   const activeFilteredSales = filteredSales.filter((s) => s.status !== 'rejected');
@@ -790,12 +830,39 @@ export const AdminDashboard: React.FC = () => {
                     : `Código ${selectedVoucherSale.promoCode}`}
                 </p>
               </div>
-              <button
-                onClick={() => setSelectedVoucherSale(null)}
-                className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm transition-colors"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-2">
+                {currentVoucherIndex !== -1 && (
+                  <div className="flex items-center gap-1.5 mr-1">
+                    <button
+                      type="button"
+                      disabled={!canGoPosterior}
+                      onClick={() => navigateVoucherSaleRef.current('prev')}
+                      title="Registro posterior (←)"
+                      className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed text-slate-300 hover:text-white flex items-center justify-center text-sm transition-colors"
+                    >
+                      ←
+                    </button>
+                    <span className="hidden sm:inline text-[11px] font-mono text-slate-400 px-1">
+                      {currentVoucherIndex + 1} / {filteredSales.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!canGoAnterior}
+                      onClick={() => navigateVoucherSaleRef.current('next')}
+                      title="Registro anterior (→)"
+                      className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed text-slate-300 hover:text-white flex items-center justify-center text-sm transition-colors"
+                    >
+                      →
+                    </button>
+                  </div>
+                )}
+                <button
+                  onClick={() => setSelectedVoucherSale(null)}
+                  className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             {/* Modal Body: flex en móvil (scroll natural vertical) y grid en PC */}
