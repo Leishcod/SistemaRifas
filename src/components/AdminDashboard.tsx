@@ -505,11 +505,7 @@ export const AdminDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowSellersView((prev) => !prev)}
-            className={`col-span-2 md:col-span-1 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap ${
-              showSellersView
-                ? 'bg-cyan-500 text-[#000c18] border-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.3)]'
-                : 'bg-cyan-950/60 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300'
-            }`}
+            className="col-span-2 md:col-span-1 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap bg-cyan-950/60 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300"
           >
             {showSellersView ? 'Ver Ventas' : 'Ver Vendedores'}
           </button>
