@@ -386,6 +386,9 @@ export async function createSaleAsync(data: {
 
   if (error || !rpcData || rpcData.length === 0) {
     const msg = error?.message || '';
+    if (msg.includes('VENTAS_CERRADAS')) {
+      throw new Error('El registro de ventas se encuentra cerrado temporalmente por el CEIIS.');
+    }
     if (msg.includes('VENDEDOR_NO_ENCONTRADO')) {
       throw new Error('Tu código UNI no está registrado como vendedor autorizado.');
     }
@@ -464,6 +467,49 @@ export async function updateSaleStatusAsync(
   } catch (err) {
     console.error('Error actualizando status en Supabase:', err);
     return { ok: false, error: 'Error de red al actualizar estado.' };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Estado Global de Apertura / Cierre de Ventas
+// ---------------------------------------------------------------------------
+export async function fetchSalesStatusAsync(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc('get_sales_status');
+    if (!error && typeof data === 'boolean') {
+      return data;
+    }
+  } catch (err) {
+    console.warn('Error consultando estado de ventas:', err);
+  }
+  return true;
+}
+
+export async function setSalesStatusAsync(
+  open: boolean,
+  sessionToken: string
+): Promise<{ ok: boolean; salesOpen?: boolean; unauthorized?: boolean; error?: string }> {
+  if (!sessionToken) {
+    return { ok: false, unauthorized: true };
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('set_sales_status', {
+      p_session_token: sessionToken,
+      p_open: open,
+    });
+
+    if (error) {
+      if (error.message?.includes('UNAUTHORIZED')) {
+        return { ok: false, unauthorized: true };
+      }
+      return { ok: false, error: 'No se pudo actualizar el estado de las ventas.' };
+    }
+
+    return { ok: true, salesOpen: Boolean(data) };
+  } catch (err) {
+    console.error('Error cambiando estado de ventas:', err);
+    return { ok: false, error: 'Error de red al cambiar estado de ventas.' };
   }
 }
 

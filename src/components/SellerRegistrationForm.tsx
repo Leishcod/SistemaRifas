@@ -2,7 +2,12 @@ import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import type { PromoCode, Sale, Student } from '../types';
 import { PROMO_CODES, TICKET_PRICE, TARGET_PER_PROMO } from '../data/students';
-import { findStudentByCodeAsync, createSaleAsync, fetchSellerTicketCountAsync } from '../utils/storage';
+import {
+  findStudentByCodeAsync,
+  createSaleAsync,
+  fetchSellerTicketCountAsync,
+  fetchSalesStatusAsync,
+} from '../utils/storage';
 import { VirtualTicketCard } from './VirtualTicketCard';
 
 export const SellerRegistrationForm: React.FC = () => {
@@ -28,8 +33,19 @@ export const SellerRegistrationForm: React.FC = () => {
 
   // Initialize and check code on mount or when inputs change
   const [unidentifiedCode, setUnidentifiedCode] = useState<string | null>(null);
+  const [salesOpen, setSalesOpen] = useState<boolean>(true);
 
   useEffect(() => {
+    const syncSalesStatus = () => {
+      fetchSalesStatusAsync().then(setSalesOpen);
+    };
+    syncSalesStatus();
+    const interval = setInterval(syncSalesStatus, 5000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncSalesStatus();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     let initialPromo: PromoCode | '' = selectedPromo;
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
@@ -45,6 +61,11 @@ export const SellerRegistrationForm: React.FC = () => {
     if (studentCodeInput.trim()) {
       updateSellerProgress(studentCodeInput);
     }
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   const handleVerifyStudent = async (code: string, promo: PromoCode | '', showError = true, autoSelect = false) => {
@@ -272,6 +293,9 @@ export const SellerRegistrationForm: React.FC = () => {
       updateSellerProgress(authenticatedSeller.studentCode);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Hubo un error al procesar el registro. Inténtalo nuevamente.';
+      if (errorMsg.includes('cerrado')) {
+        setSalesOpen(false);
+      }
       alert(errorMsg);
       console.error(err);
     } finally {
@@ -288,6 +312,47 @@ export const SellerRegistrationForm: React.FC = () => {
     setVoucherFileName('');
     setNotes('');
   };
+
+  if (!salesOpen && !completedSale) {
+    return (
+      <div className="max-w-xl mx-auto py-8">
+        <div className="glass-panel rounded-2xl p-8 sm:p-10 border border-rose-500/35 text-center space-y-5 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-rose-950/60 border border-rose-500/40 flex items-center justify-center text-rose-300">
+            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.8}
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+              />
+            </svg>
+          </div>
+          <div className="space-y-2">
+            <h2 className="font-heading font-black text-2xl sm:text-3xl text-white">
+              Registro de Ventas Cerrado
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              El registro de nuevas ventas se encuentra cerrado temporalmente por el CEIIS. Aún puedes consultar tus boletos o revisar el ranking en vivo.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+            <a
+              href="/consultar"
+              className="py-3 px-5 rounded-xl bg-gradient-to-r from-blue-700 to-cyan-700 hover:from-blue-600 hover:to-cyan-600 border border-cyan-500/30 text-white font-bold text-xs transition-all"
+            >
+              Consultar Boleto
+            </a>
+            <a
+              href="/ranking"
+              className="py-3 px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-bold text-xs transition-all"
+            >
+              Ver Ranking
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 sm:space-y-8">

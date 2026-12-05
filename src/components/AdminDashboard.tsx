@@ -6,6 +6,8 @@ import {
   updateSaleStatusAsync,
   fetchAuthorizedSalesAsync,
   fetchAdminStudentsAsync,
+  fetchSalesStatusAsync,
+  setSalesStatusAsync,
   generateWhatsAppLink,
   matchesSaleSearch,
   normalizeText,
@@ -23,6 +25,8 @@ export const AdminDashboard: React.FC = () => {
   const [showSellersView, setShowSellersView] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedVoucherSale, setSelectedVoucherSale] = useState<Sale | null>(null);
+  const [salesOpen, setSalesOpen] = useState(true);
+  const [isTogglingSales, setIsTogglingSales] = useState(false);
   const navigateVoucherSaleRef = useRef<(direction: 'prev' | 'next') => void>(() => {});
 
   // Navegación con teclado dentro del modal de inspección (PC):
@@ -91,6 +95,7 @@ export const AdminDashboard: React.FC = () => {
       setSelectedVoucherSale((prev) =>
         prev ? res.sales.find((s) => s.id === prev.id) || prev : null
       );
+      fetchSalesStatusAsync().then(setSalesOpen);
     };
 
     syncSales();
@@ -135,6 +140,25 @@ export const AdminDashboard: React.FC = () => {
     if (selectedVoucherSale && selectedVoucherSale.id === saleId) {
       setSelectedVoucherSale({ ...selectedVoucherSale, status: newStatus });
     }
+  };
+
+  const handleToggleSalesStatus = async () => {
+    if (!authUser?.sessionToken || isTogglingSales) return;
+    setIsTogglingSales(true);
+    const nextState = !salesOpen;
+    const res = await setSalesStatusAsync(nextState, authUser.sessionToken);
+    setIsTogglingSales(false);
+
+    if (res.unauthorized) {
+      alert('Tu sesión expiró o fue revocada. Inicia sesión nuevamente.');
+      handleLogout();
+      return;
+    }
+    if (!res.ok) {
+      alert(res.error || 'No se pudo actualizar el estado de las ventas.');
+      return;
+    }
+    setSalesOpen(Boolean(res.salesOpen));
   };
 
   if (isCheckingAuth) {
@@ -545,9 +569,23 @@ export const AdminDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowSellersView((prev) => !prev)}
-            className="col-span-2 md:col-span-1 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap bg-cyan-950/60 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300"
+            className="px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap bg-cyan-950/60 hover:bg-cyan-900 border-cyan-500/40 text-cyan-300"
           >
             {showSellersView ? 'Ver Ventas' : 'Ver Vendedores'}
+          </button>
+
+          {/* Botón para Abrir / Cerrar Ventas globalmente */}
+          <button
+            type="button"
+            disabled={isTogglingSales}
+            onClick={handleToggleSalesStatus}
+            className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap disabled:opacity-50 ${
+              salesOpen
+                ? 'bg-rose-950/60 hover:bg-rose-900 border-rose-500/30 text-rose-300'
+                : 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-500/30 text-emerald-300'
+            }`}
+          >
+            {salesOpen ? 'Cerrar Ventas' : 'Abrir Ventas'}
           </button>
         </div>
 
