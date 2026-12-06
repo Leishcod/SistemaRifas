@@ -257,13 +257,13 @@ export async function fetchLeaderboardDataAsync(): Promise<{
     const rawTop = data.top_seller;
     const topSeller: TopSellerInfo | null = rawTop
       ? {
-          sellerStudentCode: rawTop.seller_student_code || '',
-          sellerName: rawTop.seller_name || '',
-          promoCode: rawTop.promo_code || '',
-          promoCodes: Array.isArray(rawTop.promo_codes) ? rawTop.promo_codes : undefined,
-          totalTickets: Number(rawTop.total_tickets) || 0,
-          ticketNumbers: Array.isArray(rawTop.ticket_numbers) ? rawTop.ticket_numbers : [],
-        }
+        sellerStudentCode: rawTop.seller_student_code || '',
+        sellerName: rawTop.seller_name || '',
+        promoCode: rawTop.promo_code || '',
+        promoCodes: Array.isArray(rawTop.promo_codes) ? rawTop.promo_codes : undefined,
+        totalTickets: Number(rawTop.total_tickets) || 0,
+        ticketNumbers: Array.isArray(rawTop.ticket_numbers) ? rawTop.ticket_numbers : [],
+      }
       : null;
 
     return { promoStats, topSeller };
@@ -567,7 +567,7 @@ export function generateWhatsAppLink(sale: Sale, originUrl?: string): string {
     `*Vendedor(a):* ${sale.sellerName} (${sale.promoCode === 'CEIIS' ? 'CEIIS' : `Código ${sale.promoCode}`})\n` +
     `Puedes visualizar tu(s) boleto(s) aquí:\n` +
     `${ticketViewUrl}\n\n` +
-    `La fecha de sorteo es el 6 de diciembre en live de Instagram de CEIIS y nos comunicaremos con los ganadores por WhatsApp.\n` +
+    `La fecha de sorteo es el 9 de diciembre en live de Instagram de CEIIS y nos comunicaremos con los ganadores por WhatsApp.\n` +
     `¡Mucha suerte en el sorteo!`;
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
