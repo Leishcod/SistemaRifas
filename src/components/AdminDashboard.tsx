@@ -27,7 +27,7 @@ export const AdminDashboard: React.FC = () => {
   const [selectedVoucherSale, setSelectedVoucherSale] = useState<Sale | null>(null);
   const [salesOpen, setSalesOpen] = useState(true);
   const [isTogglingSales, setIsTogglingSales] = useState(false);
-  const navigateVoucherSaleRef = useRef<(direction: 'prev' | 'next') => void>(() => {});
+  const navigateVoucherSaleRef = useRef<(direction: 'prev' | 'next') => void>(() => { });
 
   // Navegación con teclado dentro del modal de inspección (PC):
   // Derecha -> registro anterior | Izquierda -> registro posterior
@@ -555,9 +555,8 @@ export const AdminDashboard: React.FC = () => {
             value={statusFilter}
             disabled={showSellersView}
             onChange={(e) => setStatusFilter(e.target.value as any)}
-            className={`w-full md:w-auto bg-[#030617] border border-cyan-500/30 rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 transition-opacity ${
-              showSellersView ? 'opacity-40 cursor-not-allowed' : ''
-            }`}
+            className={`w-full md:w-auto bg-[#030617] border border-cyan-500/30 rounded-xl px-2.5 sm:px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 transition-opacity ${showSellersView ? 'opacity-40 cursor-not-allowed' : ''
+              }`}
           >
             <option value="all">Todos los Estados</option>
             <option value="pending">Pendientes</option>
@@ -579,11 +578,10 @@ export const AdminDashboard: React.FC = () => {
             type="button"
             disabled={isTogglingSales}
             onClick={handleToggleSalesStatus}
-            className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap disabled:opacity-50 ${
-              salesOpen
+            className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap disabled:opacity-50 ${salesOpen
                 ? 'bg-rose-950/60 hover:bg-rose-900 border-rose-500/30 text-rose-300'
                 : 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-500/30 text-emerald-300'
-            }`}
+              }`}
           >
             {salesOpen ? 'Cerrar Ventas' : 'Abrir Ventas'}
           </button>
@@ -605,7 +603,7 @@ export const AdminDashboard: React.FC = () => {
             onClick={exportToCSV}
             className="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.3)] border border-emerald-500/40"
           >
-            Exportar a Excel (CSV)
+            Exportar a Excel
           </button>
         </div>
       </div>
@@ -699,143 +697,143 @@ export const AdminDashboard: React.FC = () => {
       ) : (
         /* Sales Table with Verification Actions */
         <div className="glass-panel rounded-2xl border border-cyan-500/20 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-[#030617] text-slate-400 text-[11px] uppercase font-bold tracking-wider border-b border-cyan-500/20">
-              <tr>
-                <th className="py-3 px-4">Voucher</th>
-                <th className="py-3 px-4">Boletos</th>
-                <th className="py-3 px-4">Comprador</th>
-                <th className="py-3 px-4">Vendedor (Estudiante)</th>
-                <th className="py-3 px-4">Código</th>
-                <th className="py-3 px-4">Monto</th>
-                <th className="py-3 px-4">Estado</th>
-                <th className="py-3 px-4 text-center">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5 font-normal">
-              {filteredSales.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-[#030617] text-slate-400 text-[11px] uppercase font-bold tracking-wider border-b border-cyan-500/20">
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-500 text-xs">
-                    No se encontraron registros de ventas con los filtros seleccionados.
-                  </td>
+                  <th className="py-3 px-4">Voucher</th>
+                  <th className="py-3 px-4">Boletos</th>
+                  <th className="py-3 px-4">Comprador</th>
+                  <th className="py-3 px-4">Vendedor (Estudiante)</th>
+                  <th className="py-3 px-4">Código</th>
+                  <th className="py-3 px-4">Monto</th>
+                  <th className="py-3 px-4">Estado</th>
+                  <th className="py-3 px-4 text-center">Acciones</th>
                 </tr>
-              ) : (
-                filteredSales.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-white/[0.02] transition-colors">
-                    {/* Voucher preview */}
-                    <td className="py-3 px-4">
-                      <button
-                        onClick={() => setSelectedVoucherSale(sale)}
-                        className="w-10 h-10 rounded-lg overflow-hidden border border-cyan-500/30 hover:border-cyan-400 transition-colors relative group block bg-[#030617]"
-                        title="Ver comprobante"
-                      >
-                        <img
-                          src={sale.voucherImage}
-                          alt="Voucher"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] text-white font-bold transition-opacity">
-                          Ver
-                        </div>
-                      </button>
-                    </td>
-
-                    {/* Ticket numbers */}
-                    <td className="py-3 px-4">
-                      <div className="grid grid-cols-2 gap-1 w-max">
-                        {sale.ticketNumbers.map((num) => (
-                          <span
-                            key={num}
-                            className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px] text-center whitespace-nowrap"
-                          >
-                            N°{num}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="text-[10px] text-slate-400 block mt-0.5 whitespace-nowrap">
-                        {sale.ticketsCount} boleto(s)
-                      </span>
-                    </td>
-
-                    {/* Buyer */}
-                    <td className="py-3 px-4">
-                      <p className="font-semibold text-white">{sale.buyerName}</p>
-                      <p className="text-slate-400 font-mono text-[11px]">+51 {sale.buyerPhone}</p>
-                    </td>
-
-                    {/* Seller */}
-                    <td className="py-3 px-4">
-                      <p className="font-semibold text-cyan-200">{sale.sellerName}</p>
-                      <p className="text-slate-400 font-mono text-[11px]">
-                        {sale.sellerStudentCode}
-                      </p>
-                    </td>
-
-                    {/* Promo Code */}
-                    <td className="py-3 px-3 sm:px-4">
-                      <span className="px-2 py-0.5 sm:py-1 rounded-md bg-blue-950/60 border border-blue-500/40 text-blue-300 font-bold text-[11px] whitespace-nowrap inline-block text-center">
-                        {sale.promoCode}
-                      </span>
-                    </td>
-
-                    {/* Amount: Fuente compacta y en una sola línea fija */}
-                    <td className="py-3 px-3 sm:px-4">
-                      <p className="font-heading font-bold text-white text-xs sm:text-sm whitespace-nowrap">
-                        S/. {sale.totalAmount.toFixed(2)}
-                      </p>
-                    </td>
-
-                    {/* Status Badge */}
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${sale.status === 'verified'
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : sale.status === 'rejected'
-                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                          }`}
-                      >
-                        {sale.status === 'verified'
-                          ? 'Aprobado'
-                          : sale.status === 'rejected'
-                            ? 'Rechazado'
-                            : 'Pendiente'}
-                      </span>
-                    </td>
-
-                    {/* Actions: CEIIS tiene Aprobar, Rechazar y Ver */}
-                    <td className="py-3 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          onClick={() => handleStatusChange(sale.id, 'verified')}
-                          title="Aprobar Pago"
-                          className="px-2 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold transition-colors"
-                        >
-                          Aprobar
-                        </button>
-                        <button
-                          onClick={() => handleStatusChange(sale.id, 'rejected')}
-                          title="Rechazar Comprobante"
-                          className="px-2 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-[11px] font-bold transition-colors"
-                        >
-                          Rechazar
-                        </button>
-                        <button
-                          onClick={() => setSelectedVoucherSale(sale)}
-                          title="Detalles y Voucher"
-                          className="px-2 py-1 rounded-lg bg-cyan-950/60 hover:bg-cyan-900 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold transition-colors"
-                        >
-                          Ver
-                        </button>
-                      </div>
+              </thead>
+              <tbody className="divide-y divide-white/5 font-normal">
+                {filteredSales.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-slate-500 text-xs">
+                      No se encontraron registros de ventas con los filtros seleccionados.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  filteredSales.map((sale) => (
+                    <tr key={sale.id} className="hover:bg-white/[0.02] transition-colors">
+                      {/* Voucher preview */}
+                      <td className="py-3 px-4">
+                        <button
+                          onClick={() => setSelectedVoucherSale(sale)}
+                          className="w-10 h-10 rounded-lg overflow-hidden border border-cyan-500/30 hover:border-cyan-400 transition-colors relative group block bg-[#030617]"
+                          title="Ver comprobante"
+                        >
+                          <img
+                            src={sale.voucherImage}
+                            alt="Voucher"
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] text-white font-bold transition-opacity">
+                            Ver
+                          </div>
+                        </button>
+                      </td>
+
+                      {/* Ticket numbers */}
+                      <td className="py-3 px-4">
+                        <div className="grid grid-cols-2 gap-1 w-max">
+                          {sale.ticketNumbers.map((num) => (
+                            <span
+                              key={num}
+                              className="px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 font-mono font-bold text-[10px] text-center whitespace-nowrap"
+                            >
+                              N°{num}
+                            </span>
+                          ))}
+                        </div>
+                        <span className="text-[10px] text-slate-400 block mt-0.5 whitespace-nowrap">
+                          {sale.ticketsCount} boleto(s)
+                        </span>
+                      </td>
+
+                      {/* Buyer */}
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-white">{sale.buyerName}</p>
+                        <p className="text-slate-400 font-mono text-[11px]">+51 {sale.buyerPhone}</p>
+                      </td>
+
+                      {/* Seller */}
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-cyan-200">{sale.sellerName}</p>
+                        <p className="text-slate-400 font-mono text-[11px]">
+                          {sale.sellerStudentCode}
+                        </p>
+                      </td>
+
+                      {/* Promo Code */}
+                      <td className="py-3 px-3 sm:px-4">
+                        <span className="px-2 py-0.5 sm:py-1 rounded-md bg-blue-950/60 border border-blue-500/40 text-blue-300 font-bold text-[11px] whitespace-nowrap inline-block text-center">
+                          {sale.promoCode}
+                        </span>
+                      </td>
+
+                      {/* Amount: Fuente compacta y en una sola línea fija */}
+                      <td className="py-3 px-3 sm:px-4">
+                        <p className="font-heading font-bold text-white text-xs sm:text-sm whitespace-nowrap">
+                          S/. {sale.totalAmount.toFixed(2)}
+                        </p>
+                      </td>
+
+                      {/* Status Badge */}
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${sale.status === 'verified'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : sale.status === 'rejected'
+                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                              : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                            }`}
+                        >
+                          {sale.status === 'verified'
+                            ? 'Aprobado'
+                            : sale.status === 'rejected'
+                              ? 'Rechazado'
+                              : 'Pendiente'}
+                        </span>
+                      </td>
+
+                      {/* Actions: CEIIS tiene Aprobar, Rechazar y Ver */}
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() => handleStatusChange(sale.id, 'verified')}
+                            title="Aprobar Pago"
+                            className="px-2 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold transition-colors"
+                          >
+                            Aprobar
+                          </button>
+                          <button
+                            onClick={() => handleStatusChange(sale.id, 'rejected')}
+                            title="Rechazar Comprobante"
+                            className="px-2 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-500/30 text-rose-300 text-[11px] font-bold transition-colors"
+                          >
+                            Rechazar
+                          </button>
+                          <button
+                            onClick={() => setSelectedVoucherSale(sale)}
+                            title="Detalles y Voucher"
+                            className="px-2 py-1 rounded-lg bg-cyan-950/60 hover:bg-cyan-900 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold transition-colors"
+                          >
+                            Ver
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

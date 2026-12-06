@@ -567,7 +567,7 @@ export function generateWhatsAppLink(sale: Sale, originUrl?: string): string {
     `*Vendedor(a):* ${sale.sellerName} (${sale.promoCode === 'CEIIS' ? 'CEIIS' : `Código ${sale.promoCode}`})\n` +
     `Puedes visualizar tu(s) boleto(s) aquí:\n` +
     `${ticketViewUrl}\n\n` +
-    `La fecha de sorteo es el 9 de diciembre en live de Instagram de CEIIS y nos comunicaremos con los ganadores por WhatsApp.\n` +
+    `La fecha de sorteo es el 10 de diciembre en live de Instagram de CEIIS y nos comunicaremos con los ganadores por WhatsApp.\n` +
     `¡Mucha suerte en el sorteo!`;
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
