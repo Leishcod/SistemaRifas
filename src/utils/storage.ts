@@ -416,9 +416,6 @@ export async function createSaleAsync(data: {
     if (msg.includes('DEMASIADO_RAPIDO')) {
       throw new Error('Espera unos segundos antes de registrar otra venta con el mismo código.');
     }
-    if (msg.includes('LIMITE_PENDIENTES')) {
-      throw new Error('Este código alcanzó el límite temporal de ventas pendientes por verificar.');
-    }
     throw new Error('No se pudo registrar la venta en el servidor. Inténtalo nuevamente.');
   }
 
