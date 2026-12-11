@@ -27,6 +27,7 @@ export const AdminDashboard: React.FC = () => {
   const [selectedVoucherSale, setSelectedVoucherSale] = useState<Sale | null>(null);
   const [salesOpen, setSalesOpen] = useState(true);
   const [isTogglingSales, setIsTogglingSales] = useState(false);
+  const [copiedTickets, setCopiedTickets] = useState(false);
   const navigateVoucherSaleRef = useRef<(direction: 'prev' | 'next') => void>(() => { });
 
   // Navegación con teclado dentro del modal de inspección (PC):
@@ -454,6 +455,65 @@ export const AdminDashboard: React.FC = () => {
     document.body.removeChild(link);
   };
 
+  const handleCopyAndDownloadTickets = async () => {
+    const activeSales = filteredSales.filter((s) => s.status !== 'rejected');
+    const ticketBuyerMap = new Map<number, string>();
+
+    for (const sale of activeSales) {
+      const buyer = (sale.buyerName || '').trim();
+      for (const num of sale.ticketNumbers || []) {
+        if (typeof num === 'number' && Number.isFinite(num)) {
+          ticketBuyerMap.set(num, buyer);
+        }
+      }
+    }
+
+    if (ticketBuyerMap.size === 0) {
+      alert('No hay boletos activos para copiar con los filtros seleccionados.');
+      return;
+    }
+
+    const lines = Array.from(ticketBuyerMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([num, buyer]) => `${num}. ${buyer}`);
+
+    const textContent = lines.join('\n');
+
+    // 1. Copiar al portapapeles
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(textContent);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = textContent;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopiedTickets(true);
+      setTimeout(() => setCopiedTickets(false), 2000);
+    } catch {
+      // Continuar con la descarga del archivo aunque falle el portapapeles
+    }
+
+    // 2. Descargar archivo .txt
+    const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute(
+      'download',
+      `lista_${selectedPromo}_${new Date().toISOString().slice(0, 10)}.txt`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header & CEIIS User Info */}
@@ -579,8 +639,8 @@ export const AdminDashboard: React.FC = () => {
             disabled={isTogglingSales}
             onClick={handleToggleSalesStatus}
             className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all active:scale-95 whitespace-nowrap disabled:opacity-50 ${salesOpen
-                ? 'bg-rose-950/60 hover:bg-rose-900 border-rose-500/30 text-rose-300'
-                : 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-500/30 text-emerald-300'
+              ? 'bg-rose-950/60 hover:bg-rose-900 border-rose-500/30 text-rose-300'
+              : 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-500/30 text-emerald-300'
               }`}
           >
             {salesOpen ? 'Cerrar Ventas' : 'Abrir Ventas'}
@@ -603,7 +663,15 @@ export const AdminDashboard: React.FC = () => {
             onClick={exportToCSV}
             className="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.3)] border border-emerald-500/40"
           >
-            Exportar a Excel
+            Exportar
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyAndDownloadTickets}
+            className="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-all active:scale-95 shrink-0 flex items-center gap-1.5 shadow-[0_0_15px_rgba(139,92,246,0.3)] border border-violet-500/40"
+          >
+            {copiedTickets ? '¡Copiado!' : 'Copiar'}
           </button>
         </div>
       </div>
