@@ -34,6 +34,24 @@ const pathname = Astro.url.pathname;
       h1, h2, h3, h4, .font-heading {
         font-family: 'Outfit', sans-serif;
       }
+
+      /* Animación de 3 barras a X (estilo Los Tralaleritos) */
+      #mobile-menu-btn.active .hamburger-line:nth-child(1) {
+        transform: translateY(7px) rotate(45deg);
+      }
+      #mobile-menu-btn.active .hamburger-line:nth-child(2) {
+        opacity: 0;
+        transform: scaleX(0);
+      }
+      #mobile-menu-btn.active .hamburger-line:nth-child(3) {
+        transform: translateY(-7px) rotate(-45deg);
+      }
+
+      #mobile-menu.open {
+        max-height: 440px;
+        opacity: 1;
+        border-top-color: rgba(6, 182, 212, 0.2);
+      }
     </style>
   </head>
   <body class="text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200 min-h-screen flex flex-col justify-between">
@@ -105,68 +123,70 @@ const pathname = Astro.url.pathname;
           </a>
         </nav>
 
-        <!-- Mobile Menu Button (Ícono de lista / cuadro) -->
+        <!-- Mobile Menu Button (3 barras animadas a X) -->
         <div class="md:hidden">
           <button
             id="mobile-menu-btn"
             type="button"
-            aria-label="Abrir menú"
-            class="p-2.5 rounded-xl bg-slate-900/80 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10 hover:border-cyan-400 focus:outline-none transition-all shadow-[0_0_12px_rgba(0,240,255,0.15)]"
+            aria-label="Abrir menú de navegación"
+            aria-expanded="false"
+            class="flex flex-col justify-center items-center gap-[5px] w-10 h-10 rounded-xl bg-slate-900/80 border border-cyan-500/30 hover:bg-cyan-500/10 hover:border-cyan-400 focus:outline-none transition-colors shadow-[0_0_12px_rgba(0,240,255,0.15)] cursor-pointer"
           >
-            <!-- Icono de lista / hamburguesa -->
-            <svg id="menu-icon-open" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-            <!-- Icono de cerrar (X) -->
-            <svg id="menu-icon-close" class="w-6 h-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <span class="hamburger-line w-5 h-[2px] bg-cyan-300 rounded-full transition-all duration-300"></span>
+            <span class="hamburger-line w-5 h-[2px] bg-cyan-300 rounded-full transition-all duration-300"></span>
+            <span class="hamburger-line w-5 h-[2px] bg-cyan-300 rounded-full transition-all duration-300"></span>
           </button>
         </div>
       </div>
 
-      <!-- Mobile Dropdown Menu -->
-      <div id="mobile-menu" class="hidden md:hidden border-t border-cyan-500/20 bg-[#060621]/95 backdrop-blur-xl px-4 py-4 space-y-2">
-        <a
-          href="/vender"
-          class={`block px-4 py-3 rounded-xl text-sm transition-all ${
-            pathname.startsWith('/vender')
-              ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
-              : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
-          }`}
-        >
-          Registrar Venta
-        </a>
-        <a
-          href="/ranking"
-          class={`block px-4 py-3 rounded-xl text-sm transition-all ${
-            pathname.startsWith('/ranking')
-              ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
-              : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
-          }`}
-        >
-          Ranking
-        </a>
-        <a
-          href="/consultar"
-          class={`block px-4 py-3 rounded-xl text-sm transition-all ${
-            pathname.startsWith('/consultar') || pathname.startsWith('/ticket')
-              ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
-              : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
-          }`}
-        >
-          Consultar Boleto
-        </a>
-        <a
-          href="/panel"
-          class={`block px-4 py-3 rounded-xl text-sm transition-all ${
-            pathname.startsWith('/panel') || pathname.startsWith('/admin') || pathname.startsWith('/delegados')
-              ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
-              : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
-          }`}
-        >
-          Panel
-        </a>
+      <!-- Mobile Dropdown Menu (despliegue suave) -->
+      <div
+        id="mobile-menu"
+        class="md:hidden overflow-hidden max-h-0 opacity-0 transition-all duration-300 border-t border-transparent bg-[#060621]/95 backdrop-blur-2xl"
+        aria-hidden="true"
+      >
+        <div class="px-4 py-4 space-y-2">
+          <a
+            href="/vender"
+            class={`block px-4 py-3 rounded-xl text-sm transition-all ${
+              pathname.startsWith('/vender')
+                ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
+                : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
+            }`}
+          >
+            Registrar Venta
+          </a>
+          <a
+            href="/ranking"
+            class={`block px-4 py-3 rounded-xl text-sm transition-all ${
+              pathname.startsWith('/ranking')
+                ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
+                : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
+            }`}
+          >
+            Ranking
+          </a>
+          <a
+            href="/consultar"
+            class={`block px-4 py-3 rounded-xl text-sm transition-all ${
+              pathname.startsWith('/consultar') || pathname.startsWith('/ticket')
+                ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
+                : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
+            }`}
+          >
+            Consultar Boleto
+          </a>
+          <a
+            href="/panel"
+            class={`block px-4 py-3 rounded-xl text-sm transition-all ${
+              pathname.startsWith('/panel') || pathname.startsWith('/admin') || pathname.startsWith('/delegados')
+                ? 'bg-cyan-500/15 text-cyan-300 font-bold border border-cyan-500/30 drop-shadow-[0_0_10px_rgba(0,240,255,0.4)]'
+                : 'text-slate-300 hover:bg-white/5 hover:text-cyan-300 font-medium'
+            }`}
+          >
+            Panel
+          </a>
+        </div>
       </div>
     </header>
 
@@ -188,23 +208,24 @@ const pathname = Astro.url.pathname;
     <script>
       const menuBtn = document.getElementById('mobile-menu-btn');
       const mobileMenu = document.getElementById('mobile-menu');
-      const iconOpen = document.getElementById('menu-icon-open');
-      const iconClose = document.getElementById('menu-icon-close');
       const header = document.getElementById('main-header');
 
-      // Toggle menú móvil
-      if (menuBtn && mobileMenu && iconOpen && iconClose) {
+      // Toggle menú móvil con animación de 3 barras y despliegue suave
+      if (menuBtn && mobileMenu) {
         menuBtn.addEventListener('click', () => {
-          const isHidden = mobileMenu.classList.contains('hidden');
-          if (isHidden) {
-            mobileMenu.classList.remove('hidden');
-            iconOpen.classList.add('hidden');
-            iconClose.classList.remove('hidden');
-          } else {
-            mobileMenu.classList.add('hidden');
-            iconOpen.classList.remove('hidden');
-            iconClose.classList.add('hidden');
-          }
+          const isOpen = mobileMenu.classList.toggle('open');
+          menuBtn.classList.toggle('active');
+          menuBtn.setAttribute('aria-expanded', String(isOpen));
+          mobileMenu.setAttribute('aria-hidden', String(!isOpen));
+        });
+
+        mobileMenu.querySelectorAll('a').forEach((link) => {
+          link.addEventListener('click', () => {
+            mobileMenu.classList.remove('open');
+            menuBtn.classList.remove('active');
+            menuBtn.setAttribute('aria-expanded', 'false');
+            mobileMenu.setAttribute('aria-hidden', 'true');
+          });
         });
       }
 
@@ -213,9 +234,9 @@ const pathname = Astro.url.pathname;
       window.addEventListener('scroll', () => {
         if (!header) return;
         const currentScrollY = window.scrollY;
-        
+
         // No ocultar si el menú móvil está abierto
-        const isMenuOpen = mobileMenu && !mobileMenu.classList.contains('hidden');
+        const isMenuOpen = mobileMenu && mobileMenu.classList.contains('open');
         if (isMenuOpen) return;
 
         if (currentScrollY > lastScrollY && currentScrollY > 70) {

@@ -45,7 +45,55 @@ function getCodigoImageUrl(promoCode: string): string | null {
 // SECCIÓN DE PREMIOS (EDITA AQUÍ FÁCILMENTE LOS TÍTULOS Y DESCRIPCIONES)
 // =========================================================================
 
-// PARTE 1: Premios para los compradores y ganadores del sorteo de la rifa
+// PARTE 1: Ganadores Oficiales del Sorteo
+const GANADORES_RIFA = [
+  {
+    puesto: "1ER PREMIO",
+    premio: "Full Day a Lunahuaná para dos",
+    ticket: "335",
+    ganador: "Elizabeth Rocío Ricra Marcelo",
+    vendedor: "Angela Danitza Velasquez Ricra",
+    promo: "25-2",
+    imagen: lunahuanaImg.src,
+    destacado: true,
+    accent: "gold",
+  },
+  {
+    puesto: "2DO PREMIO",
+    premio: "Smartwatch + Audífonos",
+    ticket: "101",
+    ganador: "Diana Luyo",
+    vendedor: "Adrian Mathias Fernandez Luyo",
+    promo: "26-2",
+    imagen: smartwatchImg.src,
+    destacado: false,
+    accent: "cyan",
+  },
+  {
+    puesto: "3ER PREMIO",
+    premio: "S/. 100 Soles",
+    ticket: "1004",
+    ganador: "Jeferson Yataco",
+    vendedor: "Jeferson Snyder Yataco Huasasquiche",
+    promo: "24-2",
+    imagen: billete100Img.src,
+    destacado: false,
+    accent: "cyan",
+  },
+  {
+    puesto: "4TO PREMIO",
+    premio: "Premio Sorpresa",
+    ticket: "505",
+    ganador: "Hilda Marquez",
+    vendedor: "Piero Adan Lopez Marquez",
+    promo: "22-2",
+    imagen: sorpresaImg.src,
+    destacado: false,
+    accent: "cyan",
+  },
+];
+
+// PARTE 1B: Premios para los compradores y ganadores del sorteo de la rifa
 const PREMIOS_RIFA = [
   {
     badge: "PRIMER PREMIO",
@@ -111,8 +159,139 @@ const PREMIO_MEJOR_VENDEDOR = {
 
 <Layout title="Gran Rifa FIIS 2026">
   <div class="space-y-16 sm:space-y-24">
-    <!-- Hero Section: Centrada más abajo con espaciado vertical generoso -->
-    <section class="relative pt-12 pb-8 sm:pt-20 sm:pb-16 lg:pt-28 lg:pb-20 text-center space-y-8">
+    <!-- ========================================== -->
+    <!-- SECCIÓN PRINCIPAL: GANADORES OFICIALES     -->
+    <!-- ========================================== -->
+    <section class="relative pt-2 sm:pt-6 pb-4">
+      <!-- Aura celebratoria detrás de los ganadores -->
+      <div class="absolute top-12 left-1/2 -translate-x-1/2 w-[340px] sm:w-[680px] h-[280px] sm:h-[360px] bg-gradient-to-tr from-yellow-500/15 via-cyan-500/15 to-indigo-600/15 rounded-full blur-[100px] pointer-events-none -z-10"></div>
+
+      <div class="max-w-5xl mx-auto space-y-6 sm:space-y-8">
+        <!-- Encabezado de Ganadores -->
+        <div class="text-center space-y-3">
+          <h1 class="font-heading font-black text-4xl sm:text-5xl md:text-6xl tracking-tight text-white">
+            Ganadores de la{" "}
+            <span class="rifa-hero-gradient">Gran Rifa FIIS</span>
+          </h1>
+          <p class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto">
+            ¡Felicidades a los afortunados ganadores y agradecemos a los
+            vendedores que hicieron posible este sorteo!
+          </p>
+        </div>
+
+        {/* 1er Premio Destacado */}
+        {(() => {
+          const primero = GANADORES_RIFA[0];
+          return (
+            <div class="relative overflow-hidden rounded-3xl border border-yellow-400/45 bg-gradient-to-br from-[#1b1606]/90 via-[#0a122a]/95 to-[#06182c]/95 p-5 sm:p-8 shadow-[0_0_50px_rgba(250,204,21,0.16)]">
+              <div class="absolute -top-20 -right-20 w-64 h-64 bg-yellow-400/15 rounded-full blur-3xl pointer-events-none"></div>
+              <div class="absolute -bottom-20 -left-20 w-56 h-56 bg-cyan-400/10 rounded-full blur-3xl pointer-events-none"></div>
+
+              <div class="relative z-10 flex flex-col md:flex-row items-center gap-6 sm:gap-8">
+                {/* Imagen del 1er Premio */}
+                <div class="relative w-32 h-32 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center">
+                  <div class="absolute inset-2 rounded-full bg-yellow-400/30 blur-2xl pointer-events-none"></div>
+                  <img
+                    src={primero.imagen}
+                    alt={primero.premio}
+                    class="relative w-full h-full object-contain drop-shadow-[0_0_24px_rgba(250,204,21,0.75)] select-none"
+                  />
+                </div>
+
+                {/* Info del 1er Premio */}
+                <div class="flex-1 text-center md:text-left space-y-3 w-full">
+                  <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+                    <span class="inline-flex items-center px-3.5 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/60 text-yellow-300 text-xs font-heading font-black tracking-wider uppercase shadow-[0_0_14px_rgba(250,204,21,0.3)]">
+                      {primero.puesto}
+                    </span>
+                    <span class="px-3 py-1 rounded-full bg-[#030617]/90 border border-yellow-400/40 font-mono font-black text-xs sm:text-sm text-yellow-200 tracking-wider">
+                      #{primero.ticket}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p class="text-xs sm:text-sm font-semibold text-yellow-200/90 uppercase tracking-wider">
+                      {primero.premio}
+                    </p>
+                    <h2 class="font-heading font-black text-2xl sm:text-3xl md:text-4xl text-white tracking-tight mt-0.5">
+                      {primero.ganador}
+                    </h2>
+                  </div>
+
+                  <div class="pt-2 border-t border-yellow-400/20 flex flex-col sm:flex-row sm:items-center justify-center md:justify-start gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
+                    <span class="text-slate-400 font-medium">
+                      Boleto vendido por:
+                    </span>
+                    <div class="inline-flex items-center justify-center md:justify-start gap-2 flex-wrap">
+                      <span class="font-semibold text-cyan-200">
+                        {primero.vendedor}
+                      </span>
+                      <span class="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 font-mono text-[11px] font-bold">
+                        {primero.promo}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 2do, 3er y 4to Premio */}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          {GANADORES_RIFA.slice(1).map((g) => (
+            <div class="glass-panel rounded-2xl border border-cyan-400/30 hover:border-cyan-400/60 p-5 flex flex-col justify-between gap-4 transition-all duration-300 hover:-translate-y-0.5">
+              <div class="space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center px-3 py-1 rounded-full border text-[11px] font-heading font-black tracking-wider uppercase bg-cyan-400/15 border-cyan-400/50 text-cyan-300">
+                    {g.puesto}
+                  </span>
+                  <span class="px-2.5 py-1 rounded-full bg-[#030617]/90 border border-cyan-400/40 font-mono font-black text-xs text-cyan-200 tracking-wider">
+                    #{g.ticket}
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-3.5">
+                  <div class="w-16 h-16 rounded-2xl bg-[#030617]/80 border border-white/10 p-2 shrink-0 flex items-center justify-center">
+                    <img
+                      src={g.imagen}
+                      alt={g.premio}
+                      class="w-full h-full object-contain drop-shadow-[0_0_12px_rgba(0,240,255,0.45)] select-none"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                      {g.premio}
+                    </p>
+                    <h3 class="font-heading font-black text-lg sm:text-xl text-white leading-tight mt-0.5 break-words">
+                      {g.ganador}
+                    </h3>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-white/10 space-y-1">
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">
+                  Vendido por
+                </span>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-cyan-200 leading-snug">
+                    {g.vendedor}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 font-mono text-[11px] font-bold shrink-0">
+                    {g.promo}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- Hero Section: Debajo de la interfaz de ganadores -->
+    <section class="relative pt-4 pb-8 sm:pt-8 sm:pb-16 lg:pt-12 lg:pb-20 text-center space-y-8 border-t border-cyan-500/15">
       <!-- Punto 3: Aura de resplandor concéntrico detrás del título -->
       <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[500px] h-[250px] sm:h-[350px] bg-gradient-to-tr from-cyan-500/20 via-blue-600/20 to-indigo-600/10 rounded-full blur-[90px] pointer-events-none -z-10"></div>
 
@@ -124,9 +303,9 @@ const PREMIO_MEJOR_VENDEDOR = {
           SORTEO: 10 de DICIEMBRE
         </div>
 
-        <h1 class="font-heading font-black text-6xl sm:text-7xl md:text-8xl tracking-tight">
+        <h2 class="font-heading font-black text-6xl sm:text-7xl md:text-8xl tracking-tight">
           <span class="rifa-hero-gradient">GRAN RIFA FIIS</span>
-        </h1>
+        </h2>
         <p class="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto font-normal">
           Plataforma oficial de venta, asignación y seguimiento de rifas por
           códigos de ingreso. Boletos virtuales automáticos y envío instantáneo
