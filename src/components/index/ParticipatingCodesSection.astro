@@ -1,0 +1,19 @@
+---
+import { PROMO_CODES } from "../../data/students";
+import { getCodigoImageUrl } from "../../utils/promoImages";
+import PromoCodeCard from "./PromoCodeCard.astro";
+---
+
+<section class="space-y-15 pt-4 pb-24 sm:pb-36 lg:pb-48">
+  <div class="text-center max-w-2xl mx-auto">
+    <h2 class="font-heading font-bold text-3xl sm:text-4xl lg:text-5xl text-white">
+      Códigos Participantes
+    </h2>
+  </div>
+
+  <div class="flex flex-wrap justify-center gap-3.5 sm:gap-4">
+    {PROMO_CODES.map((promo) => (
+      <PromoCodeCard promo={promo} imgUrl={getCodigoImageUrl(promo)} />
+    ))}
+  </div>
+</section>

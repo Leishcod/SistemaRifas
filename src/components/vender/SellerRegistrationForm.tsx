@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import type { PromoCode, Sale, Student } from '../types';
-import { PROMO_CODES, TICKET_PRICE, TARGET_PER_PROMO } from '../data/students';
+import type { PromoCode, Sale, Student } from '../../types';
+import { PROMO_CODES, TICKET_PRICE, TARGET_PER_PROMO } from '../../data/students';
 import {
   findStudentByCodeAsync,
   createSaleAsync,
   fetchSellerTicketCountAsync,
   fetchSalesStatusAsync,
-} from '../utils/storage';
-import { VirtualTicketCard } from './VirtualTicketCard';
+} from '../../utils/storage';
+import { VirtualTicketCard } from '../shared/VirtualTicketCard';
 
 export const SellerRegistrationForm: React.FC = () => {
   // Step 1: Seller Authentication & Verification (inician vacíos por defecto)

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import type { SessionUser } from '../types';
-import { loginUser } from '../utils/auth';
+import type { SessionUser } from '../../types';
+import { loginUser } from '../../utils/auth';
 
 interface Props {
   targetPanel?: 'admin' | 'delegados' | 'panel';

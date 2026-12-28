@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { PromoCode, Sale, SaleStatus, SessionUser, Student } from '../types';
-import { PROMO_CODES } from '../data/students';
+import type { PromoCode, Sale, SaleStatus, SessionUser, Student } from '../../types';
+import { PROMO_CODES } from '../../data/students';
 import {
   getCachedAuthorizedSales,
   updateSaleStatusAsync,
@@ -11,9 +11,9 @@ import {
   generateWhatsAppLink,
   matchesSaleSearch,
   normalizeText,
-} from '../utils/storage';
-import { getAuthSession, clearAuthSession } from '../utils/auth';
-import { LoginForm } from './LoginForm';
+} from '../../utils/storage';
+import { getAuthSession, clearAuthSession } from '../../utils/auth';
+import { LoginForm } from '../shared/LoginForm';
 
 export const AdminDashboard: React.FC = () => {
   const [authUser, setAuthUser] = useState<SessionUser | null>(null);

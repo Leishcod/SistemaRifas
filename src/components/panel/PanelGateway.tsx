@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import type { SessionUser } from '../types';
-import { getAuthSession } from '../utils/auth';
-import { LoginForm } from './LoginForm';
+import type { SessionUser } from '../../types';
+import { getAuthSession } from '../../utils/auth';
+import { LoginForm } from '../shared/LoginForm';
 
 export const PanelGateway: React.FC = () => {
   const [authUser, setAuthUser] = useState<SessionUser | null>(null);

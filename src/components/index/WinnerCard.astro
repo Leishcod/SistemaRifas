@@ -1,0 +1,112 @@
+---
+export interface WinnerItem {
+  puesto: string;
+  premio: string;
+  ticket: string;
+  ganador: string;
+  vendedor: string;
+  promo: string;
+  imagen: string;
+  destacado?: boolean;
+}
+
+interface Props {
+  winner: WinnerItem;
+}
+
+const { winner } = Astro.props;
+---
+
+{winner.destacado ? (
+  <div class="relative overflow-hidden rounded-3xl border border-yellow-400/45 bg-gradient-to-br from-[#1b1606]/90 via-[#0a122a]/95 to-[#06182c]/95 p-5 sm:p-8 shadow-[0_0_50px_rgba(250,204,21,0.16)]">
+    <div class="absolute -top-20 -right-20 w-64 h-64 bg-yellow-400/15 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-20 -left-20 w-56 h-56 bg-cyan-400/10 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="relative z-10 flex flex-col md:flex-row items-center gap-6 sm:gap-8">
+      <div class="relative w-32 h-32 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center">
+        <div class="absolute inset-2 rounded-full bg-yellow-400/30 blur-2xl pointer-events-none"></div>
+        <img
+          src={winner.imagen}
+          alt={winner.premio}
+          class="relative w-full h-full object-contain drop-shadow-[0_0_24px_rgba(250,204,21,0.75)] select-none"
+        />
+      </div>
+
+      <div class="flex-1 text-center md:text-left space-y-3 w-full">
+        <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+          <span class="inline-flex items-center px-3.5 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/60 text-yellow-300 text-xs font-heading font-black tracking-wider uppercase shadow-[0_0_14px_rgba(250,204,21,0.3)]">
+            {winner.puesto}
+          </span>
+          <span class="px-3 py-1 rounded-full bg-[#030617]/90 border border-yellow-400/40 font-mono font-black text-xs sm:text-sm text-yellow-200 tracking-wider">
+            #{winner.ticket}
+          </span>
+        </div>
+
+        <div>
+          <p class="text-xs sm:text-sm font-semibold text-yellow-200/90 uppercase tracking-wider">
+            {winner.premio}
+          </p>
+          <h2 class="font-heading font-black text-2xl sm:text-3xl md:text-4xl text-white tracking-tight mt-0.5">
+            {winner.ganador}
+          </h2>
+        </div>
+
+        <div class="pt-2 border-t border-yellow-400/20 flex flex-col sm:flex-row sm:items-center justify-center md:justify-start gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
+          <span class="text-slate-400 font-medium">Boleto vendido por:</span>
+          <div class="inline-flex items-center justify-center md:justify-start gap-2 flex-wrap">
+            <span class="font-semibold text-cyan-200">{winner.vendedor}</span>
+            <span class="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 font-mono text-[11px] font-bold">
+              {winner.promo}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+) : (
+  <div class="glass-panel rounded-2xl border border-cyan-400/30 hover:border-cyan-400/60 p-5 flex flex-col justify-between gap-4 transition-all duration-300 hover:-translate-y-0.5">
+    <div class="space-y-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="inline-flex items-center px-3 py-1 rounded-full border text-[11px] font-heading font-black tracking-wider uppercase bg-cyan-400/15 border-cyan-400/50 text-cyan-300">
+          {winner.puesto}
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-[#030617]/90 border border-cyan-400/40 font-mono font-black text-xs text-cyan-200 tracking-wider">
+          #{winner.ticket}
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3.5">
+        <div class="w-16 h-16 rounded-2xl bg-[#030617]/80 border border-white/10 p-2 shrink-0 flex items-center justify-center">
+          <img
+            src={winner.imagen}
+            alt={winner.premio}
+            class="w-full h-full object-contain drop-shadow-[0_0_12px_rgba(0,240,255,0.45)] select-none"
+            loading="lazy"
+          />
+        </div>
+        <div class="min-w-0">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+            {winner.premio}
+          </p>
+          <h3 class="font-heading font-black text-lg sm:text-xl text-white leading-tight mt-0.5 break-words">
+            {winner.ganador}
+          </h3>
+        </div>
+      </div>
+    </div>
+
+    <div class="pt-3 border-t border-white/10 space-y-1">
+      <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">
+        Vendido por
+      </span>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs sm:text-sm font-semibold text-cyan-200 leading-snug">
+          {winner.vendedor}
+        </span>
+        <span class="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 font-mono text-[11px] font-bold shrink-0">
+          {winner.promo}
+        </span>
+      </div>
+    </div>
+  </div>
+)}

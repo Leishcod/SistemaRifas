@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { Sale, SaleStatus, SessionUser, Student } from '../types';
+import type { Sale, SaleStatus, SessionUser, Student } from '../../types';
 import {
   getCachedAuthorizedSales,
   fetchAuthorizedSalesAsync,
   fetchStudentsByPromoFromSupabase,
   matchesSaleSearch,
   normalizeText,
-} from '../utils/storage';
-import { getAuthSession, clearAuthSession } from '../utils/auth';
-import { LoginForm } from './LoginForm';
+} from '../../utils/storage';
+import { getAuthSession, clearAuthSession } from '../../utils/auth';
+import { LoginForm } from '../shared/LoginForm';
 
 export const DelegateDashboard: React.FC = () => {
   const [authUser, setAuthUser] = useState<SessionUser | null>(null);

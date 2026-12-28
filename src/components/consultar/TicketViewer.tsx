@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import type { Sale } from '../types';
-import { lookupPublicTicketAsync } from '../utils/storage';
-import { VirtualTicketCard } from './VirtualTicketCard';
+import type { Sale } from '../../types';
+import { lookupPublicTicketAsync } from '../../utils/storage';
+import { VirtualTicketCard } from '../shared/VirtualTicketCard';
 
 interface Props {
   initialSaleId?: string;

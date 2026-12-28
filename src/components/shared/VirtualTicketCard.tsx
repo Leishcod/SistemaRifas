@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import type { Sale } from '../types';
-import { generateWhatsAppLink } from '../utils/storage';
-import boletoTemplate from '../assets/Boletos/Boleto_Template.webp';
+import type { Sale } from '../../types';
+import { generateWhatsAppLink } from '../../utils/storage';
+import boletoTemplate from '../../assets/Boletos/Boleto_Template.webp';
 
 interface Props {
   sale: Sale;
